@@ -1,3 +1,6 @@
+import { memberRecords } from "./member";
+import dummy from "./dummy.json";
+
 export type ClassKey = "boxing" | "muay-thai";
 
 export type DashboardMeta = {
@@ -68,6 +71,11 @@ export const dashboardMeta: DashboardMeta = {
   subtitle:
     "Future Combat Camp · Boxing dan Muay Thai · November 2026 · data contoh",
   period: "November 2026",
+};
+
+export const dashboardToday = {
+  iso: dummy.today.iso,
+  label: dummy.today.longDate,
 };
 
 export const kpis: Kpi[] = [
@@ -202,33 +210,12 @@ export const incomeSources: IncomeSource[] = [
   },
 ];
 
-export const expiringMembers: ExpiringMember[] = [
-  {
-    id: "andi-pratama",
-    name: "Andi Pratama",
-    initials: "AP",
-    classKey: "boxing",
-    endDate: "5 Des",
-  },
-  {
-    id: "siti-rahma",
-    name: "Siti Rahma",
-    initials: "SR",
-    classKey: "muay-thai",
-    endDate: "6 Des",
-  },
-  {
-    id: "budi-santoso",
-    name: "Budi Santoso",
-    initials: "BS",
-    classKey: "boxing",
-    endDate: "8 Des",
-  },
-  {
-    id: "dewi-lestari",
-    name: "Dewi Lestari",
-    initials: "DL",
-    classKey: "muay-thai",
-    endDate: "10 Des",
-  },
-];
+export const expiringMembers: ExpiringMember[] = memberRecords
+  .filter((member) => member.status === "Akan berakhir")
+  .map((member) => ({
+    id: member.id,
+    name: member.name,
+    initials: member.initials,
+    classKey: member.classKey,
+    endDate: member.periodEnd.replace(/\s+\d{4}$/, ""),
+  }));

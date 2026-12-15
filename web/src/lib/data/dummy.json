@@ -1,0 +1,359 @@
+{
+  "today": {
+    "day": "Rab",
+    "date": "9",
+    "fullDate": "Rab, 9 Des",
+    "shortDate": "Rabu, 09 Des 26",
+    "time": "16.00",
+    "iso": "2026-12-09",
+    "longDate": "Rabu, 9 Des 2026"
+  },
+  "user": {
+    "id": "karina",
+    "name": "Karina",
+    "initial": "K",
+    "category": "Umum",
+    "classKey": "muay-thai",
+    "className": "Muay Thai",
+    "scheduleLabel": "Sen · Rab · Jum",
+    "status": "Member aktif",
+    "membershipEnds": "31 Des 2026",
+    "periodStart": "1 Des",
+    "memberSince": "1 Des 2026",
+    "remainingDays": 22,
+    "remainingSessions": 9,
+    "totalSessions": 12,
+    "membershipProgress": 28,
+    "birthDate": "12 Mei 1998",
+    "phone": "[NO. HP]",
+    "email": "[EMAIL]",
+    "whatsapp": "[NO. HP]",
+    "history": [
+      {
+        "label": "Mulai member",
+        "detail": "1 Des 2026 · disetujui admin Rani"
+      }
+    ]
+  },
+  "week": [
+    { "day": "Min", "date": "6", "hasSession": false },
+    { "day": "Sen", "date": "7", "hasSession": true },
+    { "day": "Sel", "date": "8", "hasSession": false },
+    { "day": "Rab", "date": "9", "hasSession": true, "isToday": true },
+    { "day": "Kam", "date": "10", "hasSession": false },
+    { "day": "Jum", "date": "11", "hasSession": true },
+    { "day": "Sab", "date": "12", "hasSession": false },
+    { "day": "Min", "date": "13", "hasSession": false }
+  ],
+  "weekSummary": {
+    "sessions": 3,
+    "today": 1,
+    "upcoming": 1
+  },
+  "sessions": [
+    {
+      "id": "sesi-1",
+      "label": "Sesi 1",
+      "time": "19.00–21.00",
+      "attendanceWindow": "18.45–19.15"
+    },
+    {
+      "id": "sesi-2",
+      "label": "Sesi 2",
+      "time": "21.00–23.00",
+      "attendanceWindow": "20.45–21.15"
+    }
+  ],
+  "otherClass": {
+    "name": "Boxing",
+    "days": "Sel · Kam · Sab",
+    "sessions": "Sesi 1 19.00–21.00 · Sesi 2 21.00–23.00"
+  },
+  "scheduleWeeks": [
+    {
+      "label": "Minggu ini",
+      "range": "7–13 Des",
+      "days": [
+        {
+          "id": "sen-7",
+          "day": "SEN",
+          "date": "7",
+          "status": "present",
+          "className": "Muay Thai",
+          "detail": "Sesi 1 · 19.00–21.00",
+          "badge": "Hadir"
+        },
+        {
+          "id": "rab-9",
+          "day": "RAB",
+          "date": "9",
+          "status": "today",
+          "className": "Muay Thai",
+          "detail": "Pilih Sesi 1 atau Sesi 2",
+          "badge": "Hari ini"
+        },
+        {
+          "id": "jum-11",
+          "day": "JUM",
+          "date": "11",
+          "status": "upcoming",
+          "className": "Muay Thai",
+          "detail": "Sesi 1 19.00 · Sesi 2 21.00",
+          "badge": "Akan datang"
+        }
+      ]
+    },
+    {
+      "label": "Minggu depan",
+      "range": "14–20 Des",
+      "days": [
+        {
+          "id": "sen-14",
+          "day": "SEN",
+          "date": "14",
+          "status": "upcoming",
+          "className": "Muay Thai",
+          "detail": "Sesi 1 19.00 · Sesi 2 21.00"
+        },
+        {
+          "id": "rab-16",
+          "day": "RAB",
+          "date": "16",
+          "status": "upcoming",
+          "className": "Muay Thai",
+          "detail": "Sesi 1 19.00 · Sesi 2 21.00"
+        },
+        {
+          "id": "jum-18",
+          "day": "JUM",
+          "date": "18",
+          "status": "upcoming",
+          "className": "Muay Thai",
+          "detail": "Sesi 1 19.00 · Sesi 2 21.00"
+        }
+      ]
+    }
+  ],
+  "attendanceSummary": {
+    "present": 2,
+    "absent": 1,
+    "remaining": 9,
+    "total": 12,
+    "month": "Des"
+  },
+  "attendanceRecords": [
+    {
+      "id": "rab-9",
+      "dateLabel": "Rab, 9 Des · Sesi 1 · 19.00",
+      "className": "Muay Thai",
+      "status": "not-started",
+      "statusLabel": "Belum mulai",
+      "detail": "Absen dibuka 18.45"
+    },
+    {
+      "id": "sen-7",
+      "dateLabel": "Sen, 7 Des · Sesi 1 · 19.00",
+      "className": "Muay Thai",
+      "status": "present",
+      "statusLabel": "Hadir",
+      "detail": "Dipindai admin 18.58"
+    },
+    {
+      "id": "jum-4",
+      "dateLabel": "Jum, 4 Des · Sesi 2 · 21.00",
+      "className": "Muay Thai",
+      "status": "present",
+      "statusLabel": "Hadir",
+      "detail": "Dipindai admin 20.52"
+    },
+    {
+      "id": "rab-2",
+      "dateLabel": "Rab, 2 Des · Sesi 1 · 19.00",
+      "className": "Muay Thai",
+      "status": "absent",
+      "statusLabel": "Tidak hadir",
+      "detail": "QR tidak dipindai admin pada sesi ini"
+    },
+    {
+      "id": "jum-27",
+      "dateLabel": "Jum, 27 Nov · Sesi 1 · 19.00",
+      "className": "Muay Thai",
+      "status": "present",
+      "statusLabel": "Hadir",
+      "detail": "Dipindai admin 18.55"
+    }
+  ],
+  "members": [
+    {
+      "id": "andi-pratama",
+      "name": "Andi Pratama",
+      "initials": "AP",
+      "category": "Umum",
+      "classKey": "boxing",
+      "periodStart": "11 Nov",
+      "periodEnd": "11 Des 2026",
+      "status": "Akan berakhir",
+      "whatsapp": "0812-3456-7801",
+      "memberSince": "5 Sep 2026",
+      "daysLeft": 2,
+      "history": [
+        {
+          "label": "Perpanjang 11 Nov – 11 Des 2026",
+          "detail": "Dikonfirmasi admin Rani"
+        },
+        {
+          "label": "Mulai member",
+          "detail": "5 Sep 2026 · disetujui admin Rani"
+        }
+      ]
+    },
+    {
+      "id": "siti-rahma",
+      "name": "Siti Rahma",
+      "initials": "SR",
+      "category": "Pelajar",
+      "classKey": "muay-thai",
+      "periodStart": "12 Nov",
+      "periodEnd": "12 Des 2026",
+      "status": "Akan berakhir",
+      "whatsapp": "0813-2211-8890",
+      "memberSince": "6 Sep 2026",
+      "daysLeft": 3,
+      "history": [
+        {
+          "label": "Perpanjang 12 Nov – 12 Des 2026",
+          "detail": "Dikonfirmasi admin Rani"
+        },
+        {
+          "label": "Mulai member",
+          "detail": "6 Sep 2026 · disetujui admin Dimas"
+        }
+      ]
+    },
+    {
+      "id": "rizky-maulana",
+      "name": "Rizky Maulana",
+      "initials": "RM",
+      "category": "Umum",
+      "classKey": "boxing",
+      "periodStart": "20 Nov",
+      "periodEnd": "20 Des 2026",
+      "status": "Aktif",
+      "whatsapp": "0857-1122-3344",
+      "memberSince": "20 Nov 2026",
+      "daysLeft": 11,
+      "history": [
+        {
+          "label": "Mulai member",
+          "detail": "20 Nov 2026 · disetujui admin Rani"
+        }
+      ]
+    },
+    {
+      "id": "nadia-putri",
+      "name": "Nadia Putri",
+      "initials": "NP",
+      "category": "Pelajar",
+      "classKey": "boxing",
+      "periodStart": "25 Nov",
+      "periodEnd": "25 Des 2026",
+      "status": "Aktif",
+      "whatsapp": "0821-9988-7766",
+      "memberSince": "25 Nov 2026",
+      "daysLeft": 16,
+      "history": [
+        {
+          "label": "Mulai member",
+          "detail": "25 Nov 2026 · disetujui admin Rani"
+        }
+      ]
+    },
+    {
+      "id": "fajar-nugroho",
+      "name": "Fajar Nugroho",
+      "initials": "FN",
+      "category": "Umum",
+      "classKey": "muay-thai",
+      "periodStart": "1 Des",
+      "periodEnd": "31 Des 2026",
+      "status": "Aktif",
+      "whatsapp": "0812-5566-7788",
+      "memberSince": "1 Des 2026",
+      "daysLeft": 22,
+      "history": [
+        {
+          "label": "Mulai member",
+          "detail": "1 Des 2026 · disetujui admin Dimas"
+        }
+      ]
+    },
+    {
+      "id": "maya-sari",
+      "name": "Maya Sari",
+      "initials": "MS",
+      "category": "Umum",
+      "classKey": "muay-thai",
+      "periodStart": "28 Okt",
+      "periodEnd": "28 Nov 2026",
+      "status": "Tidak aktif",
+      "whatsapp": "0813-4455-2211",
+      "memberSince": "28 Okt 2025",
+      "history": [
+        {
+          "label": "Perpanjang 28 Okt – 28 Nov 2026",
+          "detail": "Dikonfirmasi admin Dimas"
+        },
+        {
+          "label": "Mulai member",
+          "detail": "28 Okt 2025 · disetujui admin Rani"
+        }
+      ]
+    },
+    {
+      "id": "budi-santoso",
+      "name": "Budi Santoso",
+      "initials": "BS",
+      "category": "Umum",
+      "classKey": "boxing",
+      "periodStart": "14 Nov",
+      "periodEnd": "14 Des 2026",
+      "status": "Akan berakhir",
+      "whatsapp": "0857-6655-4433",
+      "memberSince": "8 Sep 2026",
+      "daysLeft": 5,
+      "history": [
+        {
+          "label": "Perpanjang 14 Nov – 14 Des 2026",
+          "detail": "Dikonfirmasi admin Dimas"
+        },
+        {
+          "label": "Mulai member",
+          "detail": "8 Sep 2026 · disetujui admin Rani"
+        }
+      ]
+    },
+    {
+      "id": "dewi-lestari",
+      "name": "Dewi Lestari",
+      "initials": "DL",
+      "category": "Pelajar",
+      "classKey": "muay-thai",
+      "periodStart": "16 Nov",
+      "periodEnd": "16 Des 2026",
+      "status": "Akan berakhir",
+      "whatsapp": "0821-3344-5566",
+      "memberSince": "10 Sep 2026",
+      "daysLeft": 7,
+      "history": [
+        {
+          "label": "Perpanjang 16 Nov – 16 Des 2026",
+          "detail": "Dikonfirmasi admin Rani"
+        },
+        {
+          "label": "Mulai member",
+          "detail": "10 Sep 2026 · disetujui admin Rani"
+        }
+      ]
+    }
+  ]
+}

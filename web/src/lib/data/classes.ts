@@ -1,4 +1,5 @@
 import type { ClassKey } from "./dashboard";
+import dummy from "./dummy.json";
 
 export type ClassSession = {
   id: string;
@@ -23,9 +24,6 @@ export type ClassOverview = {
   members: number;
   attendanceMonth: number;
   averageWeekly: number;
-  filledToday: number;
-  capacityToday: number;
-  percent: number;
   sessions: ClassSession[];
   weekly: ClassAttendancePoint[];
   monthly: ClassAttendancePoint[];
@@ -38,9 +36,6 @@ export const classOverviews: Record<ClassKey, ClassOverview> = {
     members: 66,
     attendanceMonth: 253,
     averageWeekly: 63,
-    filledToday: 38,
-    capacityToday: 40,
-    percent: 95,
     sessions: [
       {
         id: "boxing-1",
@@ -82,9 +77,6 @@ export const classOverviews: Record<ClassKey, ClassOverview> = {
     members: 56,
     attendanceMonth: 219,
     averageWeekly: 55,
-    filledToday: 29,
-    capacityToday: 40,
-    percent: 73,
     sessions: [
       {
         id: "muay-thai-1",
@@ -191,6 +183,17 @@ export const attendanceRecap: AttendanceRecapRow[] = [
     status: "Approved",
     admin: "Rani",
     note: "—",
+  },
+  {
+    id: "recap-karina",
+    name: dummy.user.name,
+    initials: dummy.user.initial,
+    classKey: dummy.user.classKey as ClassKey,
+    session: "Sesi 1",
+    time: "—",
+    status: "Pending",
+    admin: null,
+    note: "Absen belum dipindai",
   },
   {
     id: "recap-maya",

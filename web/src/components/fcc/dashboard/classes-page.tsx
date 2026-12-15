@@ -7,7 +7,7 @@ import {
   classOverviews,
   type RecapStatus,
 } from "@/lib/data/classes";
-import type { ClassKey } from "@/lib/data/dashboard";
+import { dashboardToday, type ClassKey } from "@/lib/data/dashboard";
 import { cn } from "@/lib/utils";
 import { ClassAttendanceBarChart } from "./charts";
 import {
@@ -49,7 +49,7 @@ export function FccClassesPage() {
     Record<string, number>
   >({});
   const [selectedSessionId, setSelectedSessionId] = useState("boxing-1");
-  const [date, setDate] = useState("2026-12-04");
+  const [date, setDate] = useState(dashboardToday.iso);
   const [capacity, setCapacity] = useState("20");
   const [sessionNotice, setSessionNotice] = useState<{
     tone: "success" | "error";
@@ -186,23 +186,32 @@ export function FccClassesPage() {
         }
       />
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCard
-          label={`Member kelas ${overview.label}`}
-          value={String(overview.members)}
-          detail="member aktif"
-        />
-        <StatCard
-          label="Absensi November"
-          value={String(overview.attendanceMonth)}
-          detail={`rata-rata ${overview.averageWeekly} per minggu`}
-        />
-        <StatCard
-          label="Terisi hari ini"
-          value={`${overview.percent}%`}
-          detail={`${overview.filledToday} dari ${overview.capacityToday} tempat (2 sesi)`}
-        />
-      </div>
+      <DashboardCard className="min-w-0 rounded-[1.5rem] border-0 p-4 shadow-fcc sm:rounded-[1.75rem] sm:p-5 md:p-6">
+        <div className="grid grid-cols-2">
+          <div className="min-w-0 pr-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Member kelas {overview.label}
+            </p>
+            <p className="mt-1.5 text-3xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">
+              {overview.members}
+            </p>
+            <p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">
+              member aktif
+            </p>
+          </div>
+          <div className="min-w-0 border-l border-border/60 pl-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Absensi November
+            </p>
+            <p className="mt-1.5 text-3xl font-semibold tracking-tight sm:mt-2 sm:text-4xl">
+              {overview.attendanceMonth}
+            </p>
+            <p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">
+              rata-rata {overview.averageWeekly} per minggu
+            </p>
+          </div>
+        </div>
+      </DashboardCard>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[0.95fr_1.05fr]">
         <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
@@ -352,7 +361,7 @@ export function FccClassesPage() {
         <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Rekap absensi hari ini</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kamis, 3 Des 2026 · {overview.label}
+            {dashboardToday.label} · {overview.label}
           </p>
 
           <div className="mt-4 overflow-x-auto">
@@ -495,6 +504,7 @@ export function FccClassesPage() {
     </section>
   );
 }
+
 
 function StatCard({
   label,

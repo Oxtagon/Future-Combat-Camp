@@ -1,3 +1,5 @@
+import dummy from "./dummy.json";
+
 export type UserSession = {
   id: string;
   label: string;
@@ -44,137 +46,31 @@ export type UserAttendanceRecord = {
   detail: string;
 };
 
-export const userMember = {
-  name: "Karina",
-  initial: "K",
-  className: "Muay Thai",
-  scheduleLabel: "Sen · Rab · Jum",
-  status: "Member aktif",
-  membershipEnds: "31 Des 2026",
-  remainingDays: 22,
-  remainingSessions: 9,
-  totalSessions: 12,
-  membershipProgress: 28,
-  birthDate: "12 Mei 1998",
-  phone: "[NO. HP]",
-  email: "[EMAIL]",
-};
+export const userMember = dummy.user;
 
-export const userToday = {
-  day: "Rab",
-  date: "9",
-  fullDate: "Rab, 9 Des",
-  shortDate: "Rabu, 09 Des 26",
-  time: "16.00",
-};
+export const userToday = dummy.today;
 
-export const userWeek: UserWeekDay[] = [
-  { day: "Min", date: "6", hasSession: false },
-  { day: "Sen", date: "7", hasSession: true },
-  { day: "Sel", date: "8", hasSession: false },
-  { day: "Rab", date: "9", hasSession: true, isToday: true },
-  { day: "Kam", date: "10", hasSession: false },
-  { day: "Jum", date: "11", hasSession: true },
-  { day: "Sab", date: "12", hasSession: false },
-  { day: "Min", date: "13", hasSession: false },
-];
+export const userWeek: UserWeekDay[] = dummy.week;
 
-export const userWeekSummary = {
-  sessions: 3,
-  today: 1,
-  upcoming: 1,
-};
+export const userWeekSummary = dummy.weekSummary;
 
-export const userSessions: UserSession[] = [
-  {
-    id: "sesi-1",
-    label: "Sesi 1",
-    time: "19.00–21.00",
-    attendanceWindow: "18.45–19.15",
-  },
-  {
-    id: "sesi-2",
-    label: "Sesi 2",
-    time: "21.00–23.00",
-    attendanceWindow: "20.45–21.15",
-  },
-];
+export const userSessions: UserSession[] = dummy.sessions;
 
 export const userClassInfo = {
-  name: "Muay Thai",
-  days: "Sen · Rab · Jum",
+  name: userMember.className,
+  days: userMember.scheduleLabel,
   sessions: userSessions.map((session) => ({
     label: session.label,
     time: session.time,
   })),
 };
 
-export const userScheduleWeeks: UserScheduleWeek[] = [
-  {
-    label: "Minggu ini",
-    range: "7–13 Des",
-    days: [
-      {
-        id: "sen-7",
-        day: "SEN",
-        date: "7",
-        status: "present",
-        className: "Muay Thai",
-        detail: "Sesi 1 · 19.00–21.00",
-        badge: "Hadir",
-      },
-      {
-        id: "rab-9",
-        day: "RAB",
-        date: "9",
-        status: "today",
-        className: "Muay Thai",
-        detail: "Pilih Sesi 1 atau Sesi 2",
-        badge: "Hari ini",
-      },
-      {
-        id: "jum-11",
-        day: "JUM",
-        date: "11",
-        status: "upcoming",
-        className: "Muay Thai",
-        detail: "Sesi 1 19.00 · Sesi 2 21.00",
-        badge: "Akan datang",
-      },
-    ],
-  },
-  {
-    label: "Minggu depan",
-    range: "14–20 Des",
-    days: [
-      {
-        id: "sen-14",
-        day: "SEN",
-        date: "14",
-        status: "upcoming",
-        className: "Muay Thai",
-        detail: "Sesi 1 19.00 · Sesi 2 21.00",
-      },
-      {
-        id: "rab-16",
-        day: "RAB",
-        date: "16",
-        status: "upcoming",
-        className: "Muay Thai",
-        detail: "Sesi 1 19.00 · Sesi 2 21.00",
-      },
-      {
-        id: "jum-18",
-        day: "JUM",
-        date: "18",
-        status: "upcoming",
-        className: "Muay Thai",
-        detail: "Sesi 1 19.00 · Sesi 2 21.00",
-      },
-    ],
-  },
-];
+export const userScheduleWeeks: UserScheduleWeek[] =
+  dummy.scheduleWeeks as UserScheduleWeek[];
 
+<<<<<<< HEAD
+export const userOtherClass = dummy.otherClass;
+=======
 export const userScheduleCalendar = {
   year: 2026,
   /** Zero-based month: 11 = Desember. */
@@ -187,15 +83,14 @@ export const userOtherClass = {
   days: "Sel · Kam · Sab",
   sessions: "Sesi 1 19.00–21.00 · Sesi 2 21.00–23.00",
 };
+>>>>>>> 6bc8560db78ed7f68ebe2ce5608347009ab96ffa
 
-export const userAttendanceSummary = {
-  present: 2,
-  absent: 1,
-  remaining: 9,
-  total: 12,
-  month: "Des",
-};
+export const userAttendanceSummary = dummy.attendanceSummary;
 
+<<<<<<< HEAD
+export const userAttendanceRecords: UserAttendanceRecord[] =
+  dummy.attendanceRecords as UserAttendanceRecord[];
+=======
 export const userAttendanceRecords: UserAttendanceRecord[] = [
   {
     id: "rab-9",
@@ -248,6 +143,7 @@ export const userAttendanceRecords: UserAttendanceRecord[] = [
     detail: "Dipindai admin 18.55",
   },
 ];
+>>>>>>> 6bc8560db78ed7f68ebe2ce5608347009ab96ffa
 
 export type CurriculumLesson = {
   number: number;

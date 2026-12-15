@@ -155,7 +155,7 @@ function CardStateView({
 
 function KpiGrid() {
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />
@@ -173,19 +173,19 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       : formatNumber(kpi.value);
 
   return (
-    <DashboardCard className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 truncate text-base leading-6">
+    <DashboardCard className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-4">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <p className="min-w-0 flex-1 truncate text-xs leading-4 sm:text-base sm:leading-6">
           {kpi.label}
         </p>
         <div className="flex shrink-0 items-center gap-1.5">
           <span
             className={cn(
-              "flex size-8 items-center justify-center rounded-lg",
+              "flex size-7 items-center justify-center rounded-lg sm:size-8",
               kpiTones[kpi.tone],
             )}
           >
-            <Icon className="size-4" />
+            <Icon className="size-3.5 sm:size-4" />
           </span>
           <button
             type="button"
@@ -199,13 +199,13 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex flex-wrap items-end gap-2">
-          <p className="text-3xl font-bold leading-none tracking-normal">
+        <div className="flex flex-wrap items-end gap-1.5 sm:gap-2">
+          <p className="text-2xl font-bold leading-none tracking-normal sm:text-3xl">
             {value}
           </p>
           <TrendChip value={kpi.change} trend={kpi.trend} />
         </div>
-        <p className="text-xs leading-tight text-muted-foreground">
+        <p className="text-[10px] leading-tight text-muted-foreground sm:text-xs">
           {kpi.detail}
         </p>
       </div>
