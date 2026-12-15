@@ -21,6 +21,9 @@ export function AnimatedDropdown({
   leadingIcon: LeadingIcon,
   disabled,
   triggerClassName,
+  iconOnlyWhenEmpty,
+  ariaLabel,
+  emptyValue,
 }: {
   id?: string;
   value: string;
@@ -30,12 +33,19 @@ export function AnimatedDropdown({
   leadingIcon?: LucideIcon;
   disabled?: boolean;
   triggerClassName?: string;
+  iconOnlyWhenEmpty?: boolean;
+  ariaLabel?: string;
+  emptyValue?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const selected = options.find((option) => option.value === value);
+  const isUnselected = emptyValue !== undefined ? value === emptyValue : !value;
+  const selected = isUnselected
+    ? undefined
+    : options.find((option) => option.value === value);
   const selectedLabel = selected?.label ?? placeholder;
+  const iconOnly = Boolean(iconOnlyWhenEmpty && isUnselected);
 
   useEffect(() => {
     if (!open) return;
@@ -70,21 +80,33 @@ export function AnimatedDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-label={ariaLabel ?? (iconOnly ? "Filter" : undefined)}
         className={cn(
-          "group relative flex h-[41px] w-full items-center gap-1 rounded-full pr-11 text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-          LeadingIcon ? "pl-10" : "pl-4",
+          "group relative flex h-[41px] items-center gap-1 rounded-full text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+          iconOnly
+            ? "w-12 justify-center px-0"
+            : cn("w-full pr-11", LeadingIcon ? "pl-10" : "pl-4"),
           "aria-expanded:border-white aria-expanded:ring-2 aria-expanded:ring-white/45",
           triggerClassName,
         )}>
         {LeadingIcon ?
-          <LeadingIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#6f697c]" />
+          <LeadingIcon
+            className={cn(
+              "pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-[#6f697c]",
+              iconOnly ? "left-1/2 -translate-x-1/2" : "left-3.5",
+            )}
+          />
         : null}
-        <span className={cn("min-w-0 flex-1 truncate", !selected && "font-medium text-[#716b7f]")}>{selectedLabel}</span>
-        <span className="pointer-events-none absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center  text-[#4d465d]">
-          <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.3, ease: "easeInOut" }}>
-            <ChevronDown className="size-4" />
-          </motion.span>
-        </span>
+        {iconOnly ? null : (
+          <>
+            <span className={cn("min-w-0 flex-1 truncate", !selected && "font-medium text-[#716b7f]")}>{selectedLabel}</span>
+            <span className="pointer-events-none absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center  text-[#4d465d]">
+              <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.3, ease: "easeInOut" }}>
+                <ChevronDown className="size-4" />
+              </motion.span>
+            </span>
+          </>
+        )}
       </button>
 
       <AnimatePresence>
@@ -97,7 +119,7 @@ export function AnimatedDropdown({
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -6, scale: 0.96, filter: "blur(10px)" }}
             transition={{ duration: 0.3, ease: "circOut" }}
-            className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 flex flex-col gap-1 rounded-xl border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(214,224,205,0.30))] p-1 shadow-[0_6px_18px_rgba(26,20,54,0.06)] backdrop-blur-md">
+            className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 flex min-w-44 flex-col gap-1 rounded-xl border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(214,224,205,0.30))] p-1 shadow-[0_6px_18px_rgba(26,20,54,0.06)] backdrop-blur-md">
             {options.map((option, index) => {
               const isSelected = option.value === value;
 

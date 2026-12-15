@@ -18,7 +18,7 @@ export function FccAdminPage() {
         subtitle="Profil akun admin · data contoh"
       />
 
-      <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+      <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <AvatarInitials
             initials={adminProfile.initials}
@@ -47,7 +47,7 @@ export function FccAdminPage() {
                 key={row.label}
                 className="flex min-w-0 items-center gap-3 rounded-2xl bg-foreground/[0.04] px-4 py-3"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-muted-foreground">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-muted-foreground">
                   <Icon className="size-4" />
                 </span>
                 <div className="min-w-0">
@@ -72,7 +72,7 @@ export function FccAdminPage() {
             variant="outline"
             disabled
             title="Keluar (aktif setelah login dibuat di Fase 6)"
-            className="h-12 rounded-full border-border bg-white px-5 text-sm font-medium"
+            className="h-12 rounded-full border-border bg-card px-5 text-sm font-medium"
           >
             <LogOut className="size-4" />
             Keluar

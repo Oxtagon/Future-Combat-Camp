@@ -20,7 +20,7 @@ export default function LoginPage() {
         </div>
 
         <header className="relative z-20 flex justify-center pt-[25px]">
-          <Image src="/icon.png" alt="Future Combat Camp" width={97} height={64} priority className="h-auto w-[97px] select-none" />
+          <Image src="/icon.png" alt="Future Combat Camp" width={1536} height={1024} priority sizes="97px" className="h-auto w-[97px] select-none" />
         </header>
 
         <div className="relative z-20 mt-auto px-3 pb-[63px]">

@@ -150,7 +150,7 @@ export function FccVerificationPage() {
         subtitle="Setujui pendaftaran, absensi, dan visit. Data contoh."
       />
 
-      <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+      <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
         <Field label="Kode QR (ketik atau tempel)">
           <div className="flex flex-col gap-2 md:flex-row">
             <input
@@ -173,7 +173,7 @@ export function FccVerificationPage() {
             <Button
               type="button"
               variant="outline"
-              className="h-12 shrink-0 rounded-full border-border bg-white px-6 text-sm font-medium"
+              className="h-12 shrink-0 rounded-full border-border bg-card px-6 text-sm font-medium"
               onClick={() =>
                 setCameraNotice({
                   tone: "info",
@@ -202,7 +202,7 @@ export function FccVerificationPage() {
       </DashboardCard>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-        <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap gap-2">
             {verificationTabs.map((tab) => (
               <button
@@ -223,7 +223,7 @@ export function FccVerificationPage() {
                     "rounded-full px-1.5 py-0.5 text-xs leading-none",
                     activeKind === tab.id
                       ? "bg-white/15 text-primary-foreground"
-                      : "bg-white",
+                      : "bg-card",
                   )}
                 >
                   {counts[tab.id]}
@@ -244,7 +244,7 @@ export function FccVerificationPage() {
                     className={cn(
                       "flex w-full items-start justify-between gap-3 rounded-2xl border p-4 text-left transition-colors",
                       selected?.id === item.id
-                        ? "border-primary bg-white shadow-sm"
+                        ? "border-primary bg-card shadow-sm"
                         : "border-transparent bg-foreground/[0.03] hover:bg-foreground/[0.05]",
                     )}
                   >
@@ -267,7 +267,7 @@ export function FccVerificationPage() {
         </DashboardCard>
 
         {selected ? (
-          <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+          <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-4">
                 <AvatarInitials
@@ -386,7 +386,7 @@ export function FccVerificationPage() {
                   type="button"
                   variant="outline"
                   disabled={!reason.trim()}
-                  className="h-12 flex-1 rounded-full border-border bg-white text-sm font-medium"
+                  className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium"
                   onClick={reject}
                 >
                   Tolak
@@ -405,7 +405,7 @@ export function FccVerificationPage() {
             </div>
           </DashboardCard>
         ) : (
-          <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+          <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
             <EmptyState
               title="Tidak ada item dipilih"
               description="Pilih antrean di kiri atau cari kode QR."

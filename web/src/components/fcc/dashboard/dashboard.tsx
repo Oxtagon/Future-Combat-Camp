@@ -95,7 +95,7 @@ function useDashboardState() {
 export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
   return (
     <DashboardStateContext.Provider value={state}>
-      <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
+      <section className="flex min-h-full flex-col gap-4 p-4 pb-4 md:p-8 md:pb-8">
         <KpiGrid />
 
         <div className="grid min-w-0 gap-3 xl:grid-cols-[1.15fr_0.85fr]">
@@ -118,12 +118,6 @@ export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
             <ExpiringMembersCard />
           </CardStateView>
         </div>
-
-        <p className="pt-2 text-center text-[11px] text-muted-foreground">
-          Data contoh · Angka mengikuti Acuan Desain Fase 3
-        </p>
-
-        <div className="h-32 md:h-0" aria-hidden="true" />
       </section>
     </DashboardStateContext.Provider>
   );
@@ -161,7 +155,7 @@ function CardStateView({
 
 function KpiGrid() {
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />

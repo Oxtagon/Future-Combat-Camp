@@ -1,6 +1,6 @@
 # Halaman User (Mock UI)
 
-Tanggal: 2026-12-09 (diperbarui 2026-12-10)  
+Tanggal: 2026-12-09 (diperbarui 2026-12-15)  
 Acuan: `docs/design/Login.png`, `Regist.png`, `member.png`, `visitor.png`, `Beranda.png`, `Jadwal.png`, `Riwayat.png`, `Profil.png`, `Materi.png`, `Member.png`, `Drawer.png`
 
 Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah layar pilihan peran; `/login/register`, `/login/member`, dan `/login/visitor` adalah halaman publik baru dari desain terbaru. Folder route ketiganya berada di dalam `web/src/app/login/`, sehingga URL-nya memakai prefix `/login`. Belum ada autentikasi, API, database, QR asli, atau perhitungan tarif. Keputusan produk yang belum final tetap merujuk ke `PRD.md` dan `docs/DECISIONS.md`.
@@ -14,10 +14,10 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 | `/login/register` | Form Registrasi | `Regist.png` | Kartu glass berisi Nama Lengkap, Email, Nomor Telepon, Umur (pemilih tanggal lahir), Jenis Kelamin, Kelas, dan Kategori. Tombol Registrasi hanya menampilkan toast sukses mock; belum membuat akun. |
 | `/login/member` | Masuk Member | `member.png` | Kartu glass dengan Username/Email dan Kata Sandi. Tombol Masuk membuka `/user` sebagai mock tanpa memeriksa kredensial; tautan Ubah kata sandi menampilkan toast. |
 | `/login/visitor` | Form Visitor | `visitor.png` | Kartu glass berisi Nama Lengkap, Nomor Telepon, Umur (pemilih tanggal lahir), Jenis Kelamin, Kelas, dan Kategori. Tombol QR Absensi membuka drawer QR contoh berstatus menunggu verifikasi admin, tanpa token asli atau masa berlaku. |
-| `/user` | Beranda | `Beranda.png` | Sapaan Karina, minggu 6–13 Des, ringkasan 3 sesi, pilih Sesi 1/2, QR Absen drawer, kartu membership. Saat mount, seluruh elemen konten diganti skeleton shadcn selama 650 ms (mock loading). Dock nav Beranda/Jadwal/Riwayat/Profil tampil di semua route user. |
-| `/user/jadwal` | Jadwal | `Jadwal.png` | Kelas Muay Thai Sen · Rab · Jum, sesi 19.00–21.00 dan 21.00–23.00, jadwal minggu ini/depan, tombol Absen hari ini, info kelas Boxing. |
+| `/user` | Beranda | `Beranda.png` | Sapaan Karina, logo brand di tengah header (menggantikan jam), minggu 6–13 Des, ringkasan 3 sesi, pemilih sesi berupa kartu `PaymentMethods` (label + jam), QR Absen drawer, kartu membership, dan kartu komunitas. Detail sesi di bawah pemilih ikut berubah. Saat mount, konten diganti skeleton shadcn selama 650 ms. Notifikasi memakai `LiquidNotification`. Dock nav Beranda/Jadwal/Riwayat/Profil tampil di semua route user. |
+| `/user/jadwal` | Jadwal | `Jadwal.png` | Kelas Muay Thai Sen · Rab · Jum, sesi 19.00–21.00 dan 21.00–23.00, kalender cue cell-to-card yang membuka agenda per tanggal, tautan Materi bergaya kartu profil; agenda hari ini menyediakan aksi Absen. |
 | `/user/materi` | Materi | `Materi.png` | Kurikulum Boxing 12 pertemuan/4 minggu, toggle Boxing/Muay Thai, accordion materi. Tautan masuk dari Profil; topbar tanpa tombol kembali. |
-| `/user/riwayat` | Riwayat Absensi | `Riwayat.png` | Ringkasan 2 hadir/1 tidak hadir/9 sisa, filter Semua/Hadir/Tidak hadir, daftar riwayat. |
+| `/user/riwayat` | Riwayat Absensi | `Riwayat.png` | Ringkasan 2 hadir/1 tidak hadir/9 sisa, filter Semua/Hadir/Tidak hadir, kalender cue cell-to-card yang sama dengan legenda Hadir/Tidak hadir/Belum mulai di bawah tengah, navigasi bulan chevron (November/Desember), dan agenda per tanggal. |
 | `/user/profil` | Profil | `Profil.png` | Avatar, kelas/status, kartu Keanggotaan dan Data diri, tautan Materi latihan, Perpanjang member, Keluar. Ikon pensil edit profil ada di topbar kanan. |
 | `/user/perpanjang` | Perpanjang Member | `Member.png` | Status member, paket 1/3/6 bulan, pilihan kelas, total placeholder, tombol pembayaran. |
 
@@ -25,13 +25,17 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 
 - Data mock: `web/src/lib/data/user.ts` (member, jadwal, absensi, kurikulum, paket, kelas).
 - Shell halaman, topbar, bottom nav, dan toast: `web/src/components/fcc/user/user-shell.tsx`.
-- Skeleton Beranda: `UserHomeSkeleton` di `web/src/components/fcc/user/user-home-skeleton.tsx`, memakai `Skeleton` dari `web/src/components/ui/skeleton.tsx`.
+- Skeleton: `UserHomeSkeleton` di `web/src/components/fcc/user/user-home-skeleton.tsx` serta `UserScheduleSkeleton`, `UserMaterialSkeleton`, `UserHistorySkeleton`, `UserProfileSkeleton`, dan `UserRenewalSkeleton` di `web/src/components/fcc/user/user-page-skeletons.tsx`. Semua memakai `Skeleton` dan hook `useUserPageLoading` (`web/src/hooks/use-user-page-loading.ts`) dengan jeda mock 650 ms.
 - Shell halaman publik (login, register, member, visitor; tanpa dock): `PublicPageShell` dan `PublicToast` di `web/src/components/fcc/user/public-shell.tsx`; latar Heatwave penuh sampai bawah. `/login` menambahkan progressive blur lima lapis.
 - Komponen form publik bersama: `PublicFormPage`, `PublicField`, `PublicInput`, `PublicSelect`, `PublicDateField`, dan `PublicSubmitButton` di `web/src/components/fcc/user/public-form.tsx`. Drawer QR visitor ada di `web/src/components/fcc/user/visitor-qr-sheet.tsx` dan memakai `MockQr`.
-- Aset logo: `/login` memakai `web/src/app/icon.png` (disajikan sebagai `/icon.png`). Halaman form publik `/login/register`, `/login/member`, dan `/login/visitor` masih memakai `web/public/brand/future-combat-camp.png`. Semua halaman login memakai Plus Jakarta Sans lewat layout route masing-masing.
+- Pemilih sesi Beranda: `PaymentMethods` di `web/src/components/ui/payment-methods.tsx`, adaptasi MIT dari Bigbull UI/21st.dev karena registry 21st memerlukan API key. Mendukung ikon node kustom, roving tabindex, navigasi keyboard panah/Home/End, dan state terpilih biru; sesi tetap dikendalikan lewat id.
+- Notifikasi: `LiquidNotification` di `web/src/components/ui/liquid-glass-notification.tsx`, dipakai `UserToast` di `user-shell.tsx` dan `PublicToast` di `public-shell.tsx` dengan durasi 3600 ms. Logo brand penuh ditampilkan transparan tanpa background ikon.
+- Kalender: `CellToCardCalendarExpansion` di `web/src/components/ui/cell-to-card-calendar-expansion.tsx`; sel tanggal membuka kartu agenda, legenda bisa diletakkan di bawah, dan navigasi bulan memakai chevron. Dipakai di Jadwal dan Riwayat.
+- Smooth scroll: `SmoothScroll` di `web/src/components/smooth-scroll.tsx` dipasang di root layout (`web/src/app/layout.tsx`) dengan `lenis@1.3.30`; `allowNestedScroll: "smooth"`, `prefers-reduced-motion` dihormati, dan sentuhan tetap native.
+- Aset logo: `/login` memakai `web/src/app/icon.png` (disajikan sebagai `/icon.png`). Halaman form publik `/login/register`, `/login/member`, dan `/login/visitor` memakai `web/public/brand/future-combat-camp.png`. Header `/user` dan notifikasi memakai `web/public/brand/future-combat-camp-logo.webp` (480×335, transparan, dioptimalkan). Semua halaman login memakai Plus Jakarta Sans lewat layout route masing-masing.
 - Latar area user memakai komponen React Bits `Heatwave` di `web/src/components/Heatwave.tsx` dengan palette default; kartu header dan ringkasan Beranda memakai glass transparan. Topbar semua halaman user tidak memakai tombol kembali.
 - Skala tipografi Beranda dibuat ringkas (nama/judul 18 px, angka sesi utama 44 px, metrik 20 px, label 10–13 px) dengan padding kartu yang dirapatkan agar pas di viewport pendek 1495×766 dan tetap aman di 390×1000.
-- Header Beranda (sapaan, jam, notifikasi) dibuat sticky (`sticky top-0 z-50`); padding kiri-kanan section atas `px-6`. Konten di section putih memakai `px-8` agar lebih lega (QD41). Terverifikasi tidak menutupi kartu membership dan tanpa overflow.
+- Header Beranda (sapaan, logo brand di tengah, notifikasi) dibuat sticky (`sticky top-0 z-50`); jam `16.00` dihapus dan diganti logo penuh transparan setinggi 28 px. Padding kiri-kanan section atas `px-6`; konten di section putih memakai `px-8` agar lebih lega (QD41). Terverifikasi tidak menutupi kartu membership dan tanpa overflow.
 - Dock navigasi pengguna dirender di `web/src/app/user/layout.tsx`, sehingga tampil di semua halaman `/user/*`; dashboard Admin tidak memakainya. Tab aktif mengikuti route, sedangkan Materi dan Perpanjang menandai tab Profil.
 - QR dekoratif: `web/src/components/fcc/user/mock-qr.tsx`.
 - Drawer QR: `QrSheet` di `web/src/components/fcc/user/qr-sheet.tsx`, memakai `MockQr` dan komponen `Sheet` yang sudah ada di `web/src/components/ui/sheet.tsx`. Hanya dipasang dari Beranda; tidak ada markup drawer QR di halaman lain.

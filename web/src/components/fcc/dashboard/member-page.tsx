@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { History } from "lucide-react";
+import { Filter, History } from "lucide-react";
+import { AnimatedDropdown } from "@/components/ui/animated-dropdown";
 import { Button } from "@/components/ui/button";
 import {
   memberRecords,
@@ -19,26 +20,13 @@ import {
 } from "./ui";
 import {
   ExportButton,
-  FilterPill,
   Notice,
   PageBottomSpace,
   PageHeader,
   SearchField,
 } from "./page-ui";
 
-type StatusFilter = "all" | "pending" | "expiring" | "inactive";
 type ClassFilter = "all" | ClassKey;
-
-const statusFilters: {
-  id: StatusFilter;
-  label: string;
-  count: number;
-}[] = [
-  { id: "all", label: "Semua member", count: memberSummary.total },
-  { id: "pending", label: "Antrean pendaftaran", count: memberSummary.pending },
-  { id: "expiring", label: "Akan berakhir", count: memberSummary.expiring },
-  { id: "inactive", label: "Tidak aktif", count: memberSummary.inactive },
-];
 
 const classFilters: { id: ClassFilter; label: string }[] = [
   { id: "all", label: "Semua kelas" },
@@ -52,15 +40,7 @@ const statusTone: Record<MemberStatus, BadgeTone> = {
   "Tidak aktif": "inactive",
 };
 
-function memberMatchesStatus(member: MemberRecord, filter: StatusFilter) {
-  if (filter === "expiring") return member.status === "Akan berakhir";
-  if (filter === "inactive") return member.status === "Tidak aktif";
-  if (filter === "pending") return false;
-  return true;
-}
-
 export function FccMemberPage() {
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [classFilter, setClassFilter] = useState<ClassFilter>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(memberRecords[0].id);
@@ -71,11 +51,10 @@ export function FccMemberPage() {
 
     return memberRecords.filter(
       (member) =>
-        memberMatchesStatus(member, statusFilter) &&
         (classFilter === "all" || member.classKey === classFilter) &&
         (!normalized || member.name.toLowerCase().includes(normalized)),
     );
-  }, [classFilter, query, statusFilter]);
+  }, [classFilter, query]);
 
   const selected =
     filtered.find((member) => member.id === selectedId) ??
@@ -97,37 +76,30 @@ export function FccMemberPage() {
       />
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[1.65fr_0.85fr]">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
-          <div className="flex flex-wrap gap-2">
-            {statusFilters.map((filter) => (
-              <FilterPill
-                key={filter.id}
-                active={statusFilter === filter.id}
-                count={filter.count}
-                onClick={() => setStatusFilter(filter.id)}
-              >
-                {filter.label}
-              </FilterPill>
-            ))}
-          </div>
-
-          <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <SearchField
               value={query}
               onChange={setQuery}
               placeholder="Cari nama member"
               label="Cari nama member"
             />
-            <div className="flex flex-wrap gap-2">
-              {classFilters.map((filter) => (
-                <FilterPill
-                  key={filter.id}
-                  active={classFilter === filter.id}
-                  onClick={() => setClassFilter(filter.id)}
-                >
-                  {filter.label}
-                </FilterPill>
-              ))}
+            <div className={cn("shrink-0", classFilter !== "all" && "lg:w-52")}>
+              <AnimatedDropdown
+                id="member-class-filter"
+                value={classFilter}
+                options={classFilters.map((filter) => ({
+                  value: filter.id,
+                  label: filter.label,
+                }))}
+                placeholder="Filter kelas"
+                onChange={(value) => setClassFilter(value as ClassFilter)}
+                leadingIcon={Filter}
+                emptyValue="all"
+                iconOnlyWhenEmpty
+                ariaLabel="Filter kelas"
+                triggerClassName="h-12 border border-border bg-card text-sm font-medium text-foreground hover:bg-accent"
+              />
             </div>
           </div>
 
@@ -206,9 +178,7 @@ export function FccMemberPage() {
             </div>
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-              {statusFilter === "pending"
-                ? "Antrean pendaftaran ada di halaman Verifikasi."
-                : "Tidak ada member yang cocok dengan filter ini."}
+              Tidak ada member yang cocok dengan filter ini.
             </div>
           )}
 
@@ -244,7 +214,7 @@ function MemberDetail({
   onRenew: () => void;
 }) {
   return (
-    <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+    <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
       <div className="flex items-start gap-4">
         <AvatarInitials
           initials={member.initials}

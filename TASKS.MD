@@ -444,6 +444,7 @@ Satu endpoint ringkasan per kartu dashboard agar tiap kartu bisa dimuat dan gaga
 - Navigasi `ExpandableTabs` memakai `framer-motion` dan `usehooks-ts` (dipasang 2026-12-05) untuk animasi label dan deteksi klik di luar. Ikon tab memakai `lucide-react`; logo brand memakai `src/app/icon.png` di navbar atas.
 - Halaman `/dashboard/admin` dan `/dashboard/pengaturan` memakai data mock `web/src/lib/data/admin.ts`; simpan form hanya state lokal, tanpa API, autentikasi, atau aturan kata sandi baru (QD46).
 - State dashboard: pratinjau `/dashboard?state=loading|empty|error`; normal `/dashboard` siap. Route dashboard dirender dinamis (`instant = false`) karena membaca query state.
+- Smooth scroll: `lenis@1.3.30` (permintaan user 2026-12-15) dipasang global di root layout lewat `web/src/components/smooth-scroll.tsx`; semua halaman memakai Lenis, `allowNestedScroll: "smooth"`, reduced motion dihormati, dan sentuhan tetap native. Ini enhancement UI lintas fase, bukan fitur bisnis; tidak ada data/API/auth yang berubah (QD47).
 - Tarif ditunda (Q18). Jangan menambahkan harga atau perhitungan tarif; nominal transaksi diisi Admin.
 - Tombol `Unduh laporan` tetap nonaktif sampai QD1 dijawab.
 - Verifikasi QR dan konfirmasi pembayaran harus aman dipanggil dua kali.

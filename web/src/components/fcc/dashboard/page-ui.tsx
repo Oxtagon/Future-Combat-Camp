@@ -39,7 +39,7 @@ export function ExportButton({ label }: { label: string }) {
       variant="outline"
       disabled
       title="Unduh laporan (menunggu keputusan QD1)"
-      className="h-12 rounded-full border-border bg-white px-5 text-sm font-medium"
+      className="h-12 rounded-full border-border bg-card px-5 text-sm font-medium"
     >
       <Download className="size-4" />
       {label}
@@ -75,7 +75,7 @@ export function FilterPill({
         <span
           className={cn(
             "rounded-full px-1.5 py-0.5 text-xs leading-none",
-            active ? "bg-white/15 text-primary-foreground" : "bg-white",
+            active ? "bg-white/15 text-primary-foreground" : "bg-card",
           )}
         >
           {count}

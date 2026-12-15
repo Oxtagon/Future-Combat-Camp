@@ -205,7 +205,7 @@ export function FccClassesPage() {
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">
             Sesi hari ini: {overview.label}
           </h3>
@@ -309,7 +309,7 @@ export function FccClassesPage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-xl font-medium">
@@ -349,7 +349,7 @@ export function FccClassesPage() {
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[1.25fr_0.75fr]">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Rekap absensi hari ini</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             Kamis, 3 Des 2026 · {overview.label}
@@ -419,7 +419,7 @@ export function FccClassesPage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Koreksi absensi</h3>
 
           <div className="mt-4 space-y-3">
@@ -449,7 +449,7 @@ export function FccClassesPage() {
                       "h-11 flex-1 rounded-full text-sm font-medium transition-colors",
                       correctionStatus === status
                         ? "bg-primary text-primary-foreground"
-                        : "bg-white text-muted-foreground ring-1 ring-border hover:text-foreground",
+                        : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
                     )}
                   >
                     {status}
@@ -506,7 +506,7 @@ function StatCard({
   detail: string;
 }) {
   return (
-    <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+    <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">
         {value}

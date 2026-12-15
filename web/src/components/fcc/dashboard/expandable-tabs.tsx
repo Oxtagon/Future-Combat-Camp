@@ -32,6 +32,7 @@ interface ExpandableTabsProps {
   onChange?: (index: number | null) => void;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
+  expandLabels?: boolean;
 }
 
 const buttonVariants = {
@@ -71,6 +72,7 @@ export function ExpandableTabs({
   onChange,
   leading,
   trailing,
+  expandLabels = true,
 }: ExpandableTabsProps) {
   const [selected, setSelected] = React.useState<number | null>(defaultSelected);
   const outsideClickRef = React.useRef<HTMLDivElement>(null!);
@@ -119,7 +121,7 @@ export function ExpandableTabs({
           <>
             <Icon size={20} />
             <AnimatePresence initial={false}>
-              {isSelected && (
+              {expandLabels && isSelected && (
                 <motion.span
                   variants={spanVariants}
                   initial="initial"
@@ -144,7 +146,7 @@ export function ExpandableTabs({
               variants={buttonVariants}
               initial={false}
               animate="animate"
-              custom={isSelected}
+              custom={expandLabels ? isSelected : false}
               transition={transition}
               aria-label={tab.title}
               title={tab.hint ?? tab.title}
@@ -163,7 +165,7 @@ export function ExpandableTabs({
             variants={buttonVariants}
             initial={false}
             animate="animate"
-            custom={isSelected}
+            custom={expandLabels ? isSelected : false}
             onClick={() => {
               if (!tab.disabled) handleSelect(index);
             }}

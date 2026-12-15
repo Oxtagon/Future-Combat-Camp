@@ -78,7 +78,7 @@ export function PublicPasswordInput({ className, ...props }: Omit<InputHTMLAttri
         onMouseDown={(event) => event.preventDefault()}
         aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
         aria-pressed={visible}
-        className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-[#4d465d] transition-colors hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+        className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-[#4d465d] transition-colors  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
         {visible ?
           <EyeOff className="size-4" />
         : <Eye className="size-4" />}

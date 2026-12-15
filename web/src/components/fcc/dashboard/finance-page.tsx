@@ -112,7 +112,7 @@ export function FccFinancePage() {
       />
 
       <div className="grid gap-3 md:grid-cols-3">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <p className="text-sm text-muted-foreground">Uang masuk</p>
           <p className="mt-2 text-3xl font-medium tracking-tight md:text-4xl">
             {formatRupiah(financeSummary.income)}
@@ -123,7 +123,7 @@ export function FccFinancePage() {
           </p>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <p className="text-sm text-muted-foreground">Uang keluar</p>
           <p className="mt-2 text-3xl font-medium tracking-tight md:text-4xl">
             {formatRupiah(financeSummary.expense)}
@@ -133,19 +133,19 @@ export function FccFinancePage() {
           </p>
         </DashboardCard>
 
-        <article className="min-w-0 rounded-[1.75rem] bg-[#191c22] p-5 text-white shadow-fcc md:p-6">
-          <p className="text-sm text-white/70">Cashflow bersih</p>
+        <article className="min-w-0 rounded-[var(--radius)] bg-secondary p-5 text-secondary-foreground shadow-fcc md:p-6">
+          <p className="text-sm text-secondary-foreground/70">Cashflow bersih</p>
           <p className="mt-2 text-3xl font-medium tracking-tight md:text-4xl">
             {formatRupiah(financeSummary.net)}
           </p>
-          <p className="mt-3 text-xs text-white/60">
+          <p className="mt-3 text-xs text-secondary-foreground/60">
             Pemasukan terkonfirmasi dikurangi pengeluaran
           </p>
         </article>
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-xl font-medium">
@@ -181,7 +181,7 @@ export function FccFinancePage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Pemasukan per sumber</h3>
           <p className="mt-1 text-sm text-muted-foreground">November 2026</p>
 
@@ -216,7 +216,7 @@ export function FccFinancePage() {
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[0.65fr_1.35fr]">
-        <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Catat pengeluaran</h3>
 
           <div className="mt-4 space-y-3">
@@ -275,7 +275,7 @@ export function FccFinancePage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-xl font-medium">Riwayat transaksi</h3>
             <div className="flex rounded-full bg-foreground/[0.04] p-1">

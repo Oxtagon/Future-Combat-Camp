@@ -22,7 +22,7 @@ export default function VisitorPage() {
 
   return (
     <PublicPageShell>
-      <PublicFormPage title="Form Visitor" titleTone="gold" topClassName="mt-[52px]">
+      <PublicFormPage title="Form Visitor" topClassName="mt-[52px]">
         <form
           className="space-y-2.5"
           onSubmit={(event) => {
@@ -53,7 +53,7 @@ export default function VisitorPage() {
             </PublicField>
 
             <PublicField label="Jenis Kelamin" htmlFor="visitor-gender" required>
-              <PublicSelect id="visitor-gender" name="gender" leadingIcon={UserRound} required defaultValue="">
+              <PublicSelect id="visitor-gender" name="gender" required defaultValue="">
                 <option value="" disabled>
                   Jenis kelamin
                 </option>

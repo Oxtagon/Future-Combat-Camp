@@ -76,6 +76,7 @@
 | QD44 | 2 | Page feedback 2026-12-10 pada `/user`: bagaimana skeleton setiap elemen? | Beranda menampilkan `UserHomeSkeleton` berbasis `Skeleton` shadcn selama 650 ms saat mount sebagai mock loading, mencakup header, strip minggu, ringkasan, kartu sesi, QR, dan membership; setelah itu data mock tampil. Dock navigasi tetap tampil karena berada di layout. | 2026-12-10 |
 | QD45 | 1, 2 | Permintaan 2026-12-10: logo pada halaman login. | Logo utama di `/login` memakai `web/src/app/icon.png` (route `/icon.png`) dengan ukuran 97×64 seperti sebelumnya, menggantikan `future-combat-camp.png`. Halaman form di bawah `/login/*` belum diubah dan tetap memakai logo lama. | 2026-12-10 |
 | QD46 | 3, 5 | Feedback 2026-12-10 pada `/dashboard`: ikon sidebar sesuai `Beranda.png`, halaman Admin, dan halaman Pengaturan? | Ikon navigasi memakai ikon dock Beranda: Dashboard `House`, Member `UserRound`, Kelas `CalendarDays`, Verifikasi `QrCode`, Keuangan `Wallet`; ikon yang sama dipakai dock mobile. Avatar "AD" membuka `/dashboard/admin` berisi profil admin mock (nama, email/username, role, status, tombol Keluar placeholder). Tab Pengaturan membuka `/dashboard/pengaturan` berisi form profil admin dan ganti kata sandi; simpan hanya mengubah state lokal, tanpa API, autentikasi, atau aturan kata sandi baru. Data mock di `web/src/lib/data/admin.ts`. | 2026-12-10 |
+| QD47 | Lintas fase | Permintaan 2026-12-15: memakai Lenis untuk smooth scroll di semua halaman aplikasi. Momen scroll mana yang perlu dihaluskan? | Semua halaman aplikasi. `lenis@1.3.30` dipasang di `web`; provider global `SmoothScroll` membungkus children di root layout, dengan smooth wheel, `allowNestedScroll: "smooth"`, `autoRaf`, dan `stopInertiaOnNavigate`. `prefers-reduced-motion` mematikan smooth wheel; sentuhan tetap native. Tidak ada data/API/auth yang berubah. | 2026-12-15 |
 
 ## Keputusan Desain Fase 1
 
@@ -170,6 +171,15 @@ Atas permintaan user, semua layar user di `docs/design` dibuat sebagai area `/us
 - `/login` sekarang mengarahkan Member ke `/login/member`, Visitor ke `/login/visitor`, dan Registrasi disini ke `/login/register`. Alur member tetap mock: tombol Masuk di `/login/member` langsung membuka `/user` tanpa memeriksa kredensial.
 - Form registrasi menampilkan toast sukses mock dan belum membuat akun atau halaman status; form visitor membuka QR contoh tanpa token asli, verifikasi, atau masa berlaku. Q9 (cara login/identifikasi member) dan Q10 (masa berlaku QR) tetap terbuka.
 - `/user/perpanjang` tidak diubah. File desain lama `Member.png` sudah tertimpa oleh `member.png` yang baru; halaman perpanjangan tetap dipertahankan atas jawaban user.
+
+## Catatan Implementasi Lenis (2026-12-15)
+
+- Permintaan user: "saya ingin menggunakan npm i lenis disemua layout halaman apps ini"; scope jawabannya "semua halaman yang ada pada apps" (QD47).
+- `lenis@1.3.30` (MIT) ditambahkan ke `web/package.json` dan `web/package-lock.json`. Provider `web/src/components/smooth-scroll.tsx` memakai `ReactLenis` root; `web/src/app/layout.tsx` mengimpor `lenis/dist/lenis.css` dan membungkus `children` dengan provider tersebut.
+- Opsi yang dipakai: `smoothWheel` mengikuti `useReducedMotion()`; `allowNestedScroll: "smooth"` membuat scroll container dashboard dan panel bersarang ikut halus; `autoRaf` dan `stopInertiaOnNavigate` aktif. `data-lenis-prevent` tetap bisa dipakai untuk area yang harus memakai scroll native.
+- `syncTouch` tidak diaktifkan; sentuhan memakai momentum native. Ini pilihan default Lenis agar perilaku di ponsel tetap aman.
+- QA: 18 route (`/`, semua `/login/*`, `/user/*`, dan `/dashboard/*`) memuat `window.lenisVersion = 1.3.30`, class `.lenis` ada di `<html>`, dan tidak menampilkan error aplikasi. Scroll wheel halus terverifikasi di `/user/perpanjang`; scroll bersarang dashboard terverifikasi; navigasi antar-route mengembalikan posisi scroll ke 0. `npm test`, `npm run lint`, dan `npm run build` lulus.
+- Ini enhancement UI lintas fase, bukan fitur bisnis; tidak ada perubahan data mock, autentikasi, API, atau tarif.
 
 ## Perubahan Keputusan
 

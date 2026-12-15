@@ -79,7 +79,7 @@ export function FccSettingsPage() {
       />
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-full bg-foreground/[0.05]">
               <UserRound className="size-5" />
@@ -129,7 +129,7 @@ export function FccSettingsPage() {
           </form>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-full bg-foreground/[0.05]">
               <KeyRound className="size-5" />

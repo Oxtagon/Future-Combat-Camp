@@ -56,7 +56,7 @@ function NavAccount() {
 
 function BrandMark() {
   return (
-    <div className="flex h-11 shrink-0 items-center" title="Future Combat Camp">
+    <div className="flex h-11 shrink-0 items-center md:hidden" title="Future Combat Camp">
       <Image
         src="/icon.png"
         alt="Future Combat Camp"
@@ -80,14 +80,15 @@ export function FccTopbar({
     <>
       <h1 className="sr-only">{title}</h1>
 
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-white px-4 py-3 md:px-8">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-card px-4 py-3 md:hidden md:px-8">
         <BrandMark />
 
-        <nav aria-label="Navigasi utilitas" className="min-w-0">
+        <nav aria-label="Navigasi utilitas" className="ml-auto min-w-0">
           <ExpandableTabs
             tabs={utilityNavigation}
             trailing={<NavAccount />}
             defaultSelected={null}
+            expandLabels={false}
             className="w-fit max-w-full rounded-none border-0 bg-transparent p-0 shadow-none"
           />
         </nav>
@@ -96,7 +97,7 @@ export function FccTopbar({
       <header className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center md:hidden">
         <nav
           aria-label="Navigasi utama"
-          className="pointer-events-auto flex w-[calc(100%-2rem)] max-w-[360px] items-center justify-between rounded-[1.6rem] bg-white p-1 shadow-[0_14px_30px_rgba(8,18,74,0.18)]"
+          className="pointer-events-auto flex w-[calc(100%-2rem)] max-w-[360px] items-center justify-between rounded-[1.6rem] bg-card p-1 shadow-[0_14px_30px_rgba(46,103,255,0.16)]"
         >
           {primaryNavigation.map((tab) => {
             const Icon = tab.icon;
@@ -110,15 +111,15 @@ export function FccTopbar({
                 className={cn(
                   "flex min-w-0 flex-1 flex-col items-center justify-center gap-0 rounded-[1.35rem] py-0.5 text-[10px] font-semibold transition-colors",
                   active
-                    ? "text-[#2046e9]"
-                    : "text-[#72809d] hover:bg-[#f0f3ff]",
+                    ? "text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
                 <span
                   className={cn(
                     "flex size-8 items-center justify-center rounded-full transition-colors",
                     active
-                      ? "bg-[#2046e9] text-white shadow-[0_6px_16px_rgba(32,70,233,0.28)]"
+                      ? "bg-primary text-primary-foreground shadow-[0_6px_16px_rgba(46,103,255,0.28)]"
                       : "text-current",
                   )}
                 >
