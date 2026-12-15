@@ -371,6 +371,7 @@ export function FccFinancePage() {
           pembayaran yang sudah dikonfirmasi admin masuk ke pemasukan.
         </p>
       </DashboardCard>
+      </div>
 
       <Sheet open={expenseOpen} onOpenChange={setExpenseOpen}>
         <SheetContent

@@ -65,12 +65,10 @@ export const userClassInfo = {
   })),
 };
 
-export const userScheduleWeeks: UserScheduleWeek[] =
-  dummy.scheduleWeeks as UserScheduleWeek[];
+export const userScheduleWeeks: UserScheduleWeek[] = dummy.scheduleWeeks as UserScheduleWeek[];
 
-<<<<<<< HEAD
 export const userOtherClass = dummy.otherClass;
-=======
+
 export const userScheduleCalendar = {
   year: 2026,
   /** Zero-based month: 11 = Desember. */
@@ -78,19 +76,8 @@ export const userScheduleCalendar = {
   today: 9,
 } as const;
 
-export const userOtherClass = {
-  name: "Boxing",
-  days: "Sel · Kam · Sab",
-  sessions: "Sesi 1 19.00–21.00 · Sesi 2 21.00–23.00",
-};
->>>>>>> 6bc8560db78ed7f68ebe2ce5608347009ab96ffa
-
 export const userAttendanceSummary = dummy.attendanceSummary;
 
-<<<<<<< HEAD
-export const userAttendanceRecords: UserAttendanceRecord[] =
-  dummy.attendanceRecords as UserAttendanceRecord[];
-=======
 export const userAttendanceRecords: UserAttendanceRecord[] = [
   {
     id: "rab-9",
@@ -143,7 +130,6 @@ export const userAttendanceRecords: UserAttendanceRecord[] = [
     detail: "Dipindai admin 18.55",
   },
 ];
->>>>>>> 6bc8560db78ed7f68ebe2ce5608347009ab96ffa
 
 export type CurriculumLesson = {
   number: number;
@@ -175,12 +161,7 @@ export const userCurricula: Record<"boxing" | "muay-thai", Curriculum> = {
           {
             number: 1,
             title: "Pengenalan & Stance Dasar",
-            details: [
-              "Cara memasang handwrap yang benar",
-              "Posisi kuda-kuda (orthodox vs southpaw)",
-              "Posisi tangan melindungi dagu (guard)",
-              "Langkah dasar: footwork maju, mundur, geser kiri-kanan",
-            ],
+            details: ["Cara memasang handwrap yang benar", "Posisi kuda-kuda (orthodox vs southpaw)", "Posisi tangan melindungi dagu (guard)", "Langkah dasar: footwork maju, mundur, geser kiri-kanan"],
           },
           {
             number: 2,
