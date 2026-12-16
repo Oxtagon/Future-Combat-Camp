@@ -21,6 +21,7 @@ function UserSkeletonFrame({
 }) {
   return (
     <div
+      data-user-skeleton
       role="status"
       aria-live="polite"
       aria-busy="true"

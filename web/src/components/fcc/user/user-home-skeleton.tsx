@@ -7,6 +7,7 @@ const sessionSlots = Array.from({ length: 2 }, (_, index) => index);
 export function UserHomeSkeleton() {
   return (
     <div
+      data-user-skeleton
       role="status"
       aria-live="polite"
       aria-busy="true"
