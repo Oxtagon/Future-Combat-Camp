@@ -13,14 +13,14 @@
 | Kode | Fase | Pertanyaan | Jawaban | Tanggal |
 | --- | --- | --- | --- | --- |
 | Q1 | 0 | Stack teknologi dan tempat deploy? | | |
-| Q2 | 4 | Periode membership: satu bulan kalender atau 30 hari? | | |
-| Q3 | 4 | Perpanjangan sebelum habis: periode baru mulai setelah tanggal akhir lama? | | |
+| Q2 | 4 | Periode membership: satu bulan kalender atau 30 hari? | Satu bulan kalender. | 2026-12-17 |
+| Q3 | 4 | Perpanjangan sebelum habis: periode baru mulai setelah tanggal akhir lama? | Ya, periode baru mulai setelah tanggal akhir periode lama. | 2026-12-17 |
 | Q4 | 1 | Perlu unggah bukti pelajar atau cukup diverifikasi Admin? | Cukup diverifikasi Admin; tidak ada unggah bukti di form. | 2026-12-03 |
 | Q5 | 2 | Jadwal kelas: hari, jam, dan jumlah sesi per hari? | | |
 | Q6 | 2 | Apakah Visit memakai kuota 20 yang sama? | | |
 | Q7 | 9 | Kuota ditahan saat QR dibuat atau saat Admin menyetujui? (Rekomendasi PRD: tahan selama QR pending.) | | |
-| Q8 | 4 | Metode pembayaran, serta aturan pembatalan dan refund? | | |
-| Q9 | 2 | Cara login/identifikasi Member (akun, telepon/OTP, nomor member)? | | |
+| Q8 | 4 | Metode pembayaran, serta aturan pembatalan dan refund? | Perpanjangan: tunai di camp, diverifikasi Admin. Pembatalan/refund belum diputuskan. | 2026-12-17 |
+| Q9 | 2 | Cara login/identifikasi Member (akun, telepon/OTP, nomor member)? | Email/username + password. | 2026-12-17 |
 | Q10 | 2 | Masa berlaku QR absensi dan QR visit? | | |
 | Q11 | 4 | Perangkat scan Admin (kamera HP, webcam, scanner)? | | |
 | Q12 | 1 | Kanal pemberitahuan ke user (halaman status saja, atau WhatsApp/email)? | Halaman status saja; tanpa WhatsApp/email. | 2026-12-03 |
@@ -30,6 +30,9 @@
 | Q16 | 4 | Siapa yang boleh koreksi absensi: Admin atau hanya Super Admin? | | |
 | Q17 | 1 | Acuan desain: ada logo, warna, atau contoh tampilan yang harus diikuti? | Admin: `docs/design/dashboard-admin.jpeg`. Halaman publik mengikuti bahasa visual yang sama. | 2026-12-03 |
 | Q18 | Ditunda | Tarif ditunda: kapan dan bagaimana ditetapkan? Sementara, apakah nominal transaksi diisi manual oleh Admin? | | |
+| Q19 | 8 | Private Training: apakah berbayar/masuk cashflow, ada kuota, dan bagaimana aturan pembatalannya? | | |
+| Q20 | 9 | Perubahan jadwal: bagaimana kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL, dan apakah peserta otomatis pindah ke sesi pengganti? | | |
+| Q21 | 4, 6, 8 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | | |
 | QD1 | 3 | Tombol `Unduh laporan` ada di desain; apakah ekspor masuk cakupan? | | |
 | QD2 | 3 | Ikon lonceng berisi apa? | Placeholder statis; belum ada panel notifikasi. | 2026-12-03 |
 | QD3 | 3, 5 | Ikon pengaturan dan avatar berisi apa? | Placeholder statis; belum ada menu. | 2026-12-03 |
@@ -76,6 +79,15 @@
 | QD44 | 2 | Page feedback 2026-12-10 pada `/user`: bagaimana skeleton setiap elemen? | Beranda menampilkan `UserHomeSkeleton` berbasis `Skeleton` shadcn selama 650 ms saat mount sebagai mock loading, mencakup header, strip minggu, ringkasan, kartu sesi, QR, dan membership; setelah itu data mock tampil. Dock navigasi tetap tampil karena berada di layout. | 2026-12-10 |
 | QD45 | 1, 2 | Permintaan 2026-12-10: logo pada halaman login. | Logo utama di `/login` memakai `web/src/app/icon.png` (route `/icon.png`) dengan ukuran 97×64 seperti sebelumnya, menggantikan `future-combat-camp.png`. Halaman form di bawah `/login/*` belum diubah dan tetap memakai logo lama. | 2026-12-10 |
 | QD46 | 3, 5 | Feedback 2026-12-10 pada `/dashboard`: ikon sidebar sesuai `Beranda.png`, halaman Admin, dan halaman Pengaturan? | Ikon navigasi memakai ikon dock Beranda: Dashboard `House`, Member `UserRound`, Kelas `CalendarDays`, Verifikasi `QrCode`, Keuangan `Wallet`; ikon yang sama dipakai dock mobile. Avatar "AD" membuka `/dashboard/admin` berisi profil admin mock (nama, email/username, role, status, tombol Keluar placeholder). Tab Pengaturan membuka `/dashboard/pengaturan` berisi form profil admin dan ganti kata sandi; simpan hanya mengubah state lokal, tanpa API, autentikasi, atau aturan kata sandi baru. Data mock di `web/src/lib/data/admin.ts`. | 2026-12-10 |
+| QD48 | 2 | Page feedback 2026-12-17 pada `/user/perpanjang`: bagaimana dua opsi pembayaran? | Dua metode di bagian "Metode pembayaran": **Tunai di camp** (ajukan pembayaran, diverifikasi admin) dan **Pembayaran online** (verifikasi otomatis). Hanya UI mock berbasis state lokal; nominal tetap `Rp [HARGA]` (Q18) dan aksi hanya toast. Payment gateway masih di luar cakupan `PRD.md` bagian 2; Q8 (pembatalan/refund) dan Q18 tetap terbuka. Implementasi pembayaran online sungguhan memerlukan keputusan user untuk mengubah cakupan PRD. | 2026-12-17 |
+| QD49 | 2 | Page feedback 2026-12-17 pada `/login/visitor`: QR absensi dengan logo dan pop-up? | `MockQr` menampilkan logo FCC (`/icon.png`) di tengah QR. QR visitor dibuka sebagai pop-up tengah setelah form valid, menggantikan drawer bawah; tetap pola dekoratif tanpa token atau masa berlaku (Q10). | 2026-12-17 |
+| QD50 | 2 | Page feedback 2026-12-17: tombol back di form visitor dan member? | Tombol kembali bulat di kiri atas header form, mengarah ke `/login`; dipasang di `/login/visitor` dan `/login/member`. Form registrasi tidak diubah. | 2026-12-17 |
+| QD51 | 6–11 | Permintaan pengembangan 2026-12-17: daftar fitur baru dan urutan pengerjaan? | Setelah audit, user memilih memperbarui PRD/TASKS dulu. Fitur baru: animasi GSAP halaman Member, Buat Member oleh Admin, penanda jadwal LIBUR/PINDAH JADWAL beserta sesi pengganti dan notifikasi in-app, pengajuan perpanjangan oleh Member, pengajuan Private Training, pusat verifikasi Admin, pembaruan masa aktif/cashflow hanya setelah pembayaran dikonfirmasi Admin, kontrol akses role Admin/Member, dan integrasi database. Semua fitur wajib selesai sampai database/API sebelum dinyatakan selesai; belum diimplementasikan per 2026-12-17. | 2026-12-17 |
+| QD52 | 2, 6, 8, 9 | Permintaan 2026-12-17: bagaimana login/identifikasi Member? | Mengikuti Q9: email/username + password; password di-hash; sesi aman; Member hanya mengakses data miliknya sendiri; endpoint Admin menolak role Member dan endpoint Member menolak role Admin. | 2026-12-17 |
+| QD53 | 2, 4, 8 | Permintaan 2026-12-17: bagaimana alur perpanjangan membership? | Member mengirim pengajuan (paket dan kelas) melalui aplikasi, membayar tunai di camp, lalu menunggu verifikasi Admin. Hanya tunai di camp; opsi Pembayaran online dari QD48 dihapus/dinonaktifkan. Masa aktif dan pemasukan/cashflow hanya diperbarui setelah Admin mengonfirmasi pembayaran (nominal diisi Admin). Periode baru memakai bulan kalender mulai setelah tanggal akhir periode lama (Q2/Q3). | 2026-12-17 |
+| QD54 | 4, 9 | Permintaan 2026-12-17: bagaimana perubahan jadwal kelas? | Admin menandai sesi asli LIBUR atau PINDAH JADWAL dengan alasan; untuk PINDAH JADWAL wajib mengisi tanggal, sesi, dan kelas pengganti. Informasi tampil jelas di dashboard Admin dan kalender member, dan member terdampak menerima notifikasi in-app (tanpa WhatsApp/email sesuai Q12). Aturan kuota/absensi sesi asli menunggu Q20. | 2026-12-17 |
+| QD55 | 4, 8 | Permintaan 2026-12-17: bagaimana Buat Member oleh Admin? | Admin mengisi form dengan field Q14 (nama, email, telepon, tanggal lahir, jenis kelamin, kategori, kelas); data berstatus Pending sampai Admin menyetujui dan mengonfirmasi pembayaran, mengikuti alur AC-03. Cara pembuatan kredensial login member menunggu Q21. | 2026-12-17 |
+| QD56 | 4 | Permintaan 2026-12-17: animasi GSAP halaman Member? | Animasi GSAP interaktif, smooth, dan modern pada halaman Member tanpa mengganggu performa maupun tampilan mobile/tablet/desktop; menghormati `prefers-reduced-motion`; memakai `gsap` yang sudah terpasang. | 2026-12-17 |
 
 ## Keputusan Desain Fase 1
 
@@ -175,6 +187,7 @@ Atas permintaan user, semua layar user di `docs/design` dibuat sebagai area `/us
 
 | Tanggal | Kode | Dari | Menjadi | Alasan |
 | --- | --- | --- | --- | --- |
+| 2026-12-17 | QD48 | Dua opsi pembayaran perpanjangan: Tunai di camp (verifikasi admin) dan Pembayaran online (verifikasi otomatis) | Hanya Tunai di camp (verifikasi admin); opsi online dihapus/dinonaktifkan | Permintaan pengembangan 2026-12-17 (QD53) |
 | 2026-12-10 | Q14 | Nama, email, telepon, jenis kelamin, kategori, kelas | Ditambah Umur (tanggal lahir) pada form registrasi sesuai `Regist.png` | Permintaan user 2026-12-10 |
 | 2026-12-06 | QD26 | Batang bertumpuk member + visit dengan toggle Bulan ini/Semua bulan | Visit menjadi bar terpisah di samping bar member; kartu grafik setinggi kartu di sampingnya | Feedback user pada halaman `/dashboard/kelas` |
 | 2026-12-06 | QD29 | Visit sebagai segmen bertumpuk di bar Boxing/Muay Thai; kartu Absensi lebar penuh | Visit menjadi bar terpisah; kartu Absensi kembali dua kolom bersama kartu Kapasitas | Feedback user pada halaman `/dashboard` |

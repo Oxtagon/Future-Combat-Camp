@@ -17,7 +17,7 @@ export default function MemberLoginPage() {
 
   return (
     <PublicPageShell>
-      <PublicFormPage topClassName="mt-[150px]" cardClassName="pb-5">
+      <PublicFormPage topClassName="mt-[150px]" cardClassName="pb-5" backHref="/login">
         <form
           className="space-y-3"
           onSubmit={(event) => {

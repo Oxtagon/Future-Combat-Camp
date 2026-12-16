@@ -130,16 +130,19 @@ Aturan desain: tampilan Admin mengikuti gambar `docs/design/dashboard-admin.jpeg
 
 ## Fase 2: Halaman Visit dan Absen Member
 
-**Tanya dulu:** Q10 (masa berlaku QR), Q9 (login/identifikasi member), Q5 (jadwal untuk data mock; desain memakai 2 sesi per kelas: 19.00–21.00 dan 21.00–23.00), Q6 (kuota Visit).
+**Tanya dulu:** Q10 (masa berlaku QR), Q5 (jadwal untuk data mock; desain memakai 2 sesi per kelas: 19.00–21.00 dan 21.00–23.00), Q6 (kuota Visit). Q9 sudah dijawab 2026-12-17: email/username + password. Q19 (aturan Private Training) untuk UI lanjut.
 
-> **Tambahan 2026-12-09:** atas permintaan user, seluruh layar user di `docs/design` dibuat sebagai UI mock: `/user` (Beranda), `/user/jadwal`, `/user/materi`, `/user/riwayat`, `/user/profil`, dan `/user/perpanjang`; QR Absen berupa drawer di Beranda; dock navigasi pengguna tampil di semua halaman `/user/*` (kecuali dashboard Admin). Ini UI tambahan di luar checklist Fase 2, belum memakai login, QR asli, API, atau tarif. Q5, Q6, Q9, Q10, dan Q18 tetap terbuka; lihat `docs/DECISIONS.md` QD32 dan catatan implementasi halaman user. Halaman Visit, identifikasi member, dan alur error Fase 2 belum selesai. **Update feedback visual 2026-12-09:** latar user memakai Heatwave palette default, kartu Beranda glass transparan, dock ringkas dengan ikon aktif lingkaran, dan topbar user tanpa tombol kembali (QD35). **Update edit profil:** ikon pensil ditambahkan di topbar kanan Profil sebagai placeholder; form edit belum dibuat (QD36). **Update 2026-12-10:** tipografi Beranda dikecilkan dan padding dirapatkan agar pas di 1495×766 (QD37); drawer QR dipisah menjadi komponen `QrSheet` di `web/src/components/fcc/user/qr-sheet.tsx` (QD38); header Beranda dibuat sticky dan padding kiri-kanan diperbesar ke `px-6` (QD39). **Update 2026-12-10 (2):** halaman publik `/login` dibuat dari `Login.png` sebagai layar pilih peran (Member mock ke `/user`, Visitor/Registrasi toast) dengan Heatwave penuh dan progressive blur dari bawah (QD40); padding kiri-kanan konten section putih Beranda dinaikkan ke `px-8` (QD41). **Update 2026-12-10 (3):** atas permintaan user, `/login/register` (`Regist.png`), `/login/member` (`member.png`), dan `/login/visitor` (`visitor.png`) dibuat sebagai UI mock dengan kartu glass dan form bersama; `/login` sekarang mengarah ke ketiganya. Member Masuk ke `/user` mock, registrasi menampilkan toast, visitor membuka QR contoh. Q9/Q10 tetap terbuka; Q6 tidak diterapkan (QD42). **Update 2026-12-10 (4):** akar `/` redirect ke `/login` (QD43); Beranda `/user` menampilkan skeleton shadcn di semua elemen konten selama 650 ms sebagai mock loading (QD44). **Update 2026-12-10 (5):** logo utama `/login` diganti ke `/icon.png` (QD45). **Update data 2026-12-12:** profil, jadwal, dan absensi Karina kini dibaca dari `web/src/lib/data/dummy.json`; tampilan halaman user tidak berubah (QD47).
+> **Tambahan 2026-12-09:** atas permintaan user, seluruh layar user di `docs/design` dibuat sebagai UI mock: `/user` (Beranda), `/user/jadwal`, `/user/materi`, `/user/riwayat`, `/user/profil`, dan `/user/perpanjang`; QR Absen berupa drawer di Beranda; dock navigasi pengguna tampil di semua halaman `/user/*` (kecuali dashboard Admin). Ini UI tambahan di luar checklist Fase 2, belum memakai login, QR asli, API, atau tarif. Q5, Q6, Q9, Q10, dan Q18 tetap terbuka; lihat `docs/DECISIONS.md` QD32 dan catatan implementasi halaman user. Halaman Visit, identifikasi member, dan alur error Fase 2 belum selesai. **Update feedback visual 2026-12-09:** latar user memakai Heatwave palette default, kartu Beranda glass transparan, dock ringkas dengan ikon aktif lingkaran, dan topbar user tanpa tombol kembali (QD35). **Update edit profil:** ikon pensil ditambahkan di topbar kanan Profil sebagai placeholder; form edit belum dibuat (QD36). **Update 2026-12-10:** tipografi Beranda dikecilkan dan padding dirapatkan agar pas di 1495×766 (QD37); drawer QR dipisah menjadi komponen `QrSheet` di `web/src/components/fcc/user/qr-sheet.tsx` (QD38); header Beranda dibuat sticky dan padding kiri-kanan diperbesar ke `px-6` (QD39). **Update 2026-12-10 (2):** halaman publik `/login` dibuat dari `Login.png` sebagai layar pilih peran (Member mock ke `/user`, Visitor/Registrasi toast) dengan Heatwave penuh dan progressive blur dari bawah (QD40); padding kiri-kanan konten section putih Beranda dinaikkan ke `px-8` (QD41). **Update 2026-12-10 (3):** atas permintaan user, `/login/register` (`Regist.png`), `/login/member` (`member.png`), dan `/login/visitor` (`visitor.png`) dibuat sebagai UI mock dengan kartu glass dan form bersama; `/login` sekarang mengarah ke ketiganya. Member Masuk ke `/user` mock, registrasi menampilkan toast, visitor membuka QR contoh. Q9/Q10 tetap terbuka; Q6 tidak diterapkan (QD42). **Update 2026-12-10 (4):** akar `/` redirect ke `/login` (QD43); Beranda `/user` menampilkan skeleton shadcn di semua elemen konten selama 650 ms sebagai mock loading (QD44). **Update 2026-12-10 (5):** logo utama `/login` diganti ke `/icon.png` (QD45). **Update data 2026-12-12:** profil, jadwal, dan absensi Karina kini dibaca dari `web/src/lib/data/dummy.json`; tampilan halaman user tidak berubah (QD47). **Update 2026-12-17:** feedback halaman: `/user/perpanjang` menampilkan dua metode pembayaran (Tunai di camp/diverifikasi admin dan Pembayaran online/verifikasi otomatis) sebagai UI mock; `/login/visitor` menampilkan QR dengan logo FCC di pop-up tengah; `/login/visitor` dan `/login/member` mendapat tombol kembali ke `/login`. Tanpa API, token, atau payment gateway; Q8/Q10/Q18 tetap terbuka (QD48–QD50). **Rencana 2026-12-17 (keputusan user):** permintaan fitur baru dicatat di PRD/TASKS; implementasi fitur belum dimulai. Rencana UI mock Fase 2: halaman pengajuan perpanjangan (pilih paket/kelas, kirim pengajuan, status menunggu verifikasi admin; **hanya tunai di camp**, opsi online dihapus sesuai QD53), halaman pengajuan Private Training (tanggal, waktu, jenis kelas, keterangan; status menunggu persetujuan), serta tampilan LIBUR/Pindah Jadwal dan notifikasi in-app di Beranda/Jadwal member. Semua wajib disambungkan ke database/API di Fase 8–9 sebelum dianggap selesai (QD51–QD56).
 
 - [x] Form Visit (nama, kategori, telepon sesuai kebijakan) - `/login/visitor` mengikuti `visitor.png`; field Umur, Jenis Kelamin, dan Kelas ditambahkan atas permintaan user 2026-12-10 (QD42). Validasi UI dan submit mock; Q6 belum diterapkan.
-- [~] Halaman tampilan QR/barcode untuk visit (data mock), termasuk status dan masa berlaku - drawer QR contoh dengan status "Menunggu verifikasi admin" sudah ada di `/login/visitor`; masa berlaku menunggu Q10.
-- [~] Halaman identifikasi member sesuai jawaban Q9 - `/login/member` sudah berupa form Username/Email + Kata Sandi mock; Q9 belum dijawab sehingga belum ada autentikasi/identifikasi sebenarnya.
+- [~] Halaman tampilan QR/barcode untuk visit (data mock), termasuk status dan masa berlaku - pop-up QR contoh dengan logo dan status "Menunggu verifikasi admin" sudah ada di `/login/visitor`; masa berlaku menunggu Q10.
+- [~] Halaman identifikasi member sesuai jawaban Q9 - `/login/member` sudah berupa form Username/Email + Kata Sandi mock; Q9 sudah dijawab (email/username + password) tetapi autentikasi/identifikasi sebenarnya menyusul di Fase 6.
 - [ ] Halaman pilih tanggal, sesi, dan kelas (Boxing/Muay Thai), kuota tersisa dari data mock; badge "Penuh" untuk sesi 20/20, gaya sama dengan kartu Kapasitas di desain
 - [ ] Halaman QR absensi dan halaman status absensi member
 - [ ] Pesan penolakan di UI (membership tidak aktif, sesi penuh, absensi ganda)
+- [ ] Halaman pengajuan perpanjangan member: pilih paket dan kelas, kirim pengajuan, status menunggu verifikasi admin; pembayaran tunai di camp (UI mock; opsi pembayaran online dihapus sesuai QD53; harga tetap placeholder Q18)
+- [ ] Halaman pengajuan Private Training member: tanggal, waktu, jenis kelas, keterangan tambahan; status menunggu persetujuan admin (UI mock; aturan biaya/kuota menunggu Q19)
+- [ ] Tampilan perubahan jadwal (LIBUR/Pindah Jadwal) dan notifikasi in-app untuk member di Beranda/Jadwal (UI mock; data dari mock perubahan jadwal; API di Fase 8–9)
 
 **Cek akhir:**
 
@@ -150,8 +153,9 @@ Aturan desain: tampilan Admin mengikuti gambar `docs/design/dashboard-admin.jpeg
 **Cek jalur:**
 
 - [ ] Apakah saya membuat logika kuota, validasi membership, atau pembuatan token QR asli? (Itu Bagian B.)
-- [ ] Apakah mekanisme identifikasi member sesuai jawaban Q9, bukan asumsi saya?
+- [ ] Apakah mekanisme identifikasi member sesuai jawaban Q9 (email/username + password), bukan asumsi saya?
 - [ ] Apakah saya menerapkan kuota untuk Visit padahal Q6 belum dijawab?
+- [ ] Apakah fitur baru (perpanjangan, Private Training, perubahan jadwal, notifikasi) hanya UI mock dan belum mengklaim terintegrasi database sebelum Fase 8–9?
 
 ## Fase 3: Admin: Login, Layout, dan Dashboard (sesuai desain)
 
@@ -203,9 +207,9 @@ Aturan desain: tampilan Admin mengikuti gambar `docs/design/dashboard-admin.jpeg
 
 Pemetaan ke navigasi desain: menu **Verifikasi**, **Member**, dan **Kelas**.
 
-> **Update 2026-12-12:** atas feedback user, kartu statistik `Terisi hari ini` dihapus; `Member kelas` dan `Absensi bulan` digabung menjadi satu kartu dua kolom. Data kapasitas tetap tampil per sesi di kartu `Sesi hari ini`; tidak ada aturan atau field baru. **Update data 2026-12-12:** Karina muncul di daftar Member dan rekap absensi Kelas; data member/absensi membaca `web/src/lib/data/dummy.json`, tanggal rekap menjadi Rabu, 9 Des 2026 (QD47).
+> **Update 2026-12-12:** atas feedback user, kartu statistik `Terisi hari ini` dihapus; `Member kelas` dan `Absensi bulan` digabung menjadi satu kartu dua kolom. Data kapasitas tetap tampil per sesi di kartu `Sesi hari ini`; tidak ada aturan atau field baru. **Update data 2026-12-12:** Karina muncul di daftar Member dan rekap absensi Kelas; data member/absensi membaca `web/src/lib/data/dummy.json`, tanggal rekap menjadi Rabu, 9 Des 2026 (QD47). **Rencana 2026-12-17 (keputusan user):** Fase 4 menambah UI mock (lalu disambungkan di Fase 8–9) untuk Buat Member, pusat verifikasi seluruh pengajuan, penanda LIBUR/Pindah Jadwal, serta animasi GSAP halaman Member; belum dikerjakan pada sesi dokumentasi ini (QD51–QD56).
 
-**Tanya dulu:** Q11 (perangkat scan), Q2 (periode membership), Q3 (perpanjangan), Q8 (metode pembayaran, pembatalan), Q5 (jadwal kelas), Q16 (siapa koreksi absensi).
+**Tanya dulu:** Q11 (perangkat scan), Q5 (jadwal kelas), Q16 (siapa koreksi absensi), Q8 (sisa: pembatalan/refund), Q20 (kuota/absensi sesi yang LIBUR/Pindah Jadwal), Q21 (kredensial Buat Member). Q2/Q3/Q8 (metode perpanjangan) sudah dijawab 2026-12-17.
 
 **Menu Verifikasi**
 
@@ -214,18 +218,23 @@ Pemetaan ke navigasi desain: menu **Verifikasi**, **Member**, dan **Kelas**.
 - [~] Tombol Setujui/Tolak (dengan alasan) dan konfirmasi pembayaran (isian nominal oleh Admin) — aksi lokal dengan nominal dan alasan wajib saat menolak.
 - [~] Halaman antrean dengan tiga tab/filter yang cocok dengan kartu dashboard: Pendaftaran menunggu, QR absensi menunggu, Visit belum lunas (tujuan tombol `Buka`) — tiga tab sudah ada; tombol `Buka` di dashboard belum diarahkan.
 - [~] Detail pendaftaran: setujui/tolak dengan alasan — UI mock selesai.
+- [ ] Pusat verifikasi Admin: daftar seluruh pengajuan (pendaftaran, QR absensi, visit belum lunas, perpanjangan, Private Training), filter jenis/status, panel detail, setujui/tolak dengan alasan (UI mock; API di Fase 8)
 - [ ] Halaman riwayat visit dengan filter tanggal dan kategori
 
 **Menu Member**
 
 - [~] Halaman daftar member dengan filter status (Aktif, Akan berakhir, Tidak aktif) dan kelas, mengikuti jawaban QD4 — filter, pencarian, dan pilih baris mock selesai.
 - [~] Detail member dan membership: masa aktif, riwayat perpanjangan — panel detail mock selesai.
-- [~] Tombol/dialog `Perpanjang` (tujuan tombol di kartu Segera berakhir) dan daftar akan/sudah berakhir (tujuan tautan "Lihat semua 14 member") — tombol ada dan menampilkan catatan Q2/Q3; dialog perpanjangan dan tautan dashboard belum.
+- [~] Tombol/dialog `Perpanjang` (tujuan tombol di kartu Segera berakhir) dan daftar akan/sudah berakhir (tujuan tautan "Lihat semua 14 member") — tombol ada; dialog perpanjangan manual dan tautan dashboard belum. Perpanjangan mandiri oleh member direncanakan di Fase 2 + Fase 8 (QD53).
+- [ ] Tombol/form `Buat Member` oleh Admin: field mengikuti Q14 (nama, email, telepon, tanggal lahir, jenis kelamin, kategori, kelas), validasi UI, membuat data berstatus Pending (mock; API di Fase 8; kredensial menunggu Q21)
+- [ ] Animasi GSAP pada halaman Member (`/dashboard/member`): entri kartu/header, perpindahan panel/tab, dan baris daftar yang smooth dan modern; ringan di mobile, hormati `prefers-reduced-motion`, tanpa mengubah data/aturan (QD56)
 
 **Menu Kelas**
 
 - [~] Halaman kelola kelas dan sesi Boxing/Muay Thai (kapasitas default 20, tidak bisa lebih) — UI mock dengan validasi 1–20 dan batas terisi selesai.
 - [~] Halaman rekap absensi dan formulir koreksi (dengan alasan) — UI mock selesai.
+- [ ] Penanda sesi `LIBUR` / `PINDAH JADWAL` di halaman Kelas: pilih sesi asli, tipe perubahan, tanggal/sesi/kelas pengganti, dan alasan; tampil jelas di dashboard Admin serta kalender member (UI mock; API, kuota, dan absensi di Fase 9; aturan menunggu Q20)
+- [ ] Notifikasi in-app perubahan jadwal di sisi Admin/Member (mock; API di Fase 8–9; sesuai Q12 hanya in-app)
 
 **Cek akhir:**
 
@@ -234,13 +243,18 @@ Pemetaan ke navigasi desain: menu **Verifikasi**, **Member**, dan **Kelas**.
 - [ ] Apakah isian kapasitas tidak bisa diisi lebih dari 20 di UI?
 - [ ] Apakah halaman scan bisa dipakai di layar ponsel?
 - [ ] Apakah gaya halaman konsisten dengan desain dashboard (kartu, pil, warna)?
+- [ ] Apakah animasi GSAP halaman Member halus, tidak mengganggu performa, dan tidak menimbulkan overflow di ponsel/tablet?
+- [ ] Apakah pusat verifikasi menampilkan seluruh jenis pengajuan dan tombol setujui/tolak dengan alasan wajib saat menolak?
+- [ ] Apakah penanda LIBUR/Pindah Jadwal menampilkan tanggal/sesi/kelas pengganti dan alasan dengan jelas?
 - [ ] Apakah `lint` dan `build` lulus?
 
 **Cek jalur:**
 
 - [ ] Apakah saya membuat logika persetujuan, pembayaran, atau kuota yang jalan sungguhan? (Itu Bagian B.)
-- [ ] Apakah ada status baru di luar yang ada di BR-07?
-- [ ] Apakah saya menambah harga atau tarif pada dialog Perpanjang? (Tarif ditunda, Q18.)
+- [ ] Apakah ada status baru di luar yang ada di BR-07 dan BR-13?
+- [ ] Apakah saya menambah harga atau tarif pada dialog Perpanjang atau Private Training? (Tarif ditunda, Q18; Private Training menunggu Q19.)
+- [ ] Apakah saya mengarang aturan kuota/absensi untuk sesi LIBUR/Pindah Jadwal sebelum Q20 dijawab?
+- [ ] Apakah saya mengklaim fitur baru sudah terintegrasi database padahal masih UI mock Fase 4? (Integrasi di Fase 8–9.)
 
 ## Fase 5: Admin: Keuangan dan Pengaturan
 
@@ -278,27 +292,29 @@ Setiap fase backend berakhir dengan **menyambungkan halaman frontend terkait ke 
 
 ## Fase 6: Database, Login, dan Audit Log
 
-**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q4, Q9 (menentukan skema member), Q13, QD4 (apakah member punya kelas tetap, menentukan skema).
+**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q13 (login Admin), Q21 (kredensial Buat Member). Q4, Q9 (email/username + password), QD4, dan Q2/Q3 sudah dijawab 2026-12-17.
 
-- [ ] Skema database (Prisma) untuk semua entitas di `PRD.md` bagian 8
-- [ ] Constraint unik: absensi (member + sesi) dan token QR
+- [ ] Skema database (Prisma) untuk semua entitas di `PRD.md` bagian 7, termasuk Akun Member, Pengajuan Perpanjangan, Pengajuan Private Training, Perubahan Jadwal, dan Notifikasi in-app
+- [ ] Constraint unik: absensi (member + sesi), token QR, dan akun member (email/username)
 - [ ] Seed jenis kelas (Boxing, Muay Thai)
 - [ ] Login/logout Admin, password di-hash, sesi aman
-- [ ] Role Admin dan Super Admin, kontrol akses di semua route Admin
+- [ ] Login/logout Member (email/username + password, password di-hash, sesi aman) sesuai Q9
+- [ ] Role Admin, Super Admin, dan Member; kontrol akses di semua route/endpoint (Member hanya data sendiri; route Admin menolak Member)
 - [ ] Seed akun Super Admin lewat env atau perintah CLI
 - [ ] Audit log dasar (aktor, aktivitas, objek, waktu, nilai sebelum/sesudah)
-- [ ] Sambungkan halaman login dan layout Admin (Fase 3), termasuk avatar inisial dari akun asli
+- [ ] Sambungkan halaman login dan layout Admin (Fase 3) serta halaman login Member (Fase 2), termasuk avatar inisial dari akun asli
 
 **Cek akhir:**
 
 - [ ] Apakah migrasi jalan dari nol?
 - [ ] Apakah route Admin tanpa login ditolak, dan Admin biasa ditolak di route Super Admin?
+- [ ] Apakah route Member tanpa login ditolak, dan Member ditolak di route Admin?
 - [ ] Apakah password tersimpan sebagai hash dan tidak muncul di log?
-- [ ] Apakah ada test untuk tiga hal di atas?
+- [ ] Apakah ada test untuk keempat hal di atas?
 
 **Cek jalur:**
 
-- [ ] Apakah ada field di skema yang tidak ada di `PRD.md` bagian 8? (Field yang datang dari desain, mis. kelas pada member, hanya boleh ada jika QD4 dijawab dan PRD diperbarui.)
+- [ ] Apakah ada field di skema yang tidak ada di `PRD.md` bagian 7? (Field yang datang dari desain, mis. kelas pada member, hanya boleh ada jika QD4 dijawab dan PRD diperbarui.)
 - [ ] Apakah saya membuat API tarif, pendaftaran, atau pembayaran? (Itu Fase 7 dan 8.)
 - [ ] Apakah saya mengubah tampilan di luar penyambungan login?
 
@@ -325,42 +341,61 @@ Setiap fase backend berakhir dengan **menyambungkan halaman frontend terkait ke 
 
 ## Fase 8: API Persetujuan, Membership, dan Pembayaran
 
-**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q2, Q3, Q8, QD5 (ambang akan berakhir).
+**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q8 (sisa: pembatalan/refund), Q19 (Private Training: biaya/kuota/pembatalan), Q21 (kredensial Buat Member), QD5 (ambang akan berakhir). Q2/Q3/Q9 sudah dijawab 2026-12-17.
 
 - [ ] API antrean pendaftaran, setujui/tolak dengan alasan
-- [ ] Konfirmasi pembayaran manual dan transaksi membership (nominal diisi Admin)
-- [ ] Buat profil member dan membership aktif; perpanjangan (periode baru, riwayat lama tetap)
+- [ ] API Buat Member oleh Admin: validasi server (field Q14), simpan member + akun berstatus Pending; kredensial sesuai Q21
+- [ ] Konfirmasi pembayaran manual dan transaksi membership (nominal diisi Admin; tunai di camp untuk perpanjangan)
+- [ ] Buat profil member dan membership aktif; perpanjangan (periode baru bulan kalender mulai setelah tanggal akhir periode lama, riwayat lama tetap) sesuai Q2/Q3
+- [ ] API pengajuan perpanjangan member: kirim pengajuan Pending (paket, kelas), lihat status; hanya data milik member yang login (role Member)
+- [ ] API verifikasi perpanjangan Admin: setujui/tolak dengan alasan, konfirmasi pembayaran; masa aktif dan pemasukan/cashflow **hanya** berubah setelah pembayaran dikonfirmasi; idempoten jika dipanggil dua kali; buat notifikasi in-app
+- [ ] API pengajuan Private Training member: tanggal, waktu, jenis kelas, keterangan; status Pending; aturan biaya/pembayaran mengikuti Q19
+- [ ] API verifikasi Private Training Admin: setujui/tolak dengan alasan; simpan admin dan waktu; buat notifikasi in-app
+- [ ] API pusat verifikasi Admin: daftar seluruh pengajuan (pendaftaran, QR absensi, visit belum lunas, perpanjangan, Private Training), filter jenis/status, detail, keputusan; hanya role Admin/Super Admin
+- [ ] API notifikasi in-app: daftar notifikasi milik member, status baca, pembuatan dari perubahan status pengajuan (tanpa WhatsApp/email, Q12)
 - [ ] API verifikasi Visit: setujui/tolak, konfirmasi pembayaran, pemasukan visit, tandai token terpakai
 - [ ] Daftar membership akan/sudah berakhir (Should), memakai ambang dari QD5
-- [ ] Audit log persetujuan, pembayaran, dan verifikasi
-- [ ] Sambungkan halaman Fase 4 untuk pendaftaran, membership, visit, dan scan Visit
+- [ ] Audit log persetujuan, pembayaran, Buat Member, Private Training, dan verifikasi
+- [ ] Sambungkan halaman Fase 2 dan Fase 4 untuk pendaftaran, Buat Member, perpanjangan, Private Training, pusat verifikasi, membership, notifikasi, visit, dan scan Visit; hapus data mock terkait
 
 **Cek akhir:**
 
 - [ ] Apakah membership hanya aktif setelah disetujui **dan** lunas?
+- [ ] Apakah pengajuan perpanjangan tidak mengubah masa aktif dan tidak mencatat pemasukan sebelum Admin mengonfirmasi pembayaran?
+- [ ] Apakah konfirmasi pembayaran perpanjangan dua kali tidak membuat data, periode, atau pemasukan ganda?
+- [ ] Apakah periode baru memakai bulan kalender dan mulai setelah tanggal akhir periode lama (Q2/Q3)?
+- [ ] Apakah Buat Member oleh Admin selalu tersimpan Pending sampai disetujui dan pembayaran dikonfirmasi?
+- [ ] Apakah Private Training dapat disetujui/ditolak dengan alasan dan hanya diakses Admin/pemiliknya?
+- [ ] Apakah Member ditolak di endpoint Admin dan tidak bisa mengakses pengajuan/notifikasi member lain?
 - [ ] Apakah klik setujui/verifikasi dua kali tidak membuat data atau pemasukan ganda?
 - [ ] Apakah Visit tidak bisa disetujui tanpa pembayaran dikonfirmasi?
 - [ ] Apakah QR tidak valid, kedaluwarsa, dan sudah terpakai ditolak?
 - [ ] Apakah nominal, admin pengonfirmasi, dan waktu konfirmasi tersimpan di transaksi?
-- [ ] Apakah AC-03, AC-04, AC-05, AC-08, dan AC-11 terpenuhi?
+- [ ] Apakah AC-03, AC-04, AC-05, AC-08, AC-11, AC-12, AC-14, AC-15, dan AC-16 terpenuhi?
 
 **Cek jalur:**
 
 - [ ] Apakah saya menyentuh kelas, sesi, atau absensi? (Itu Fase 9.)
-- [ ] Apakah saya membuat status baru di luar yang ada di BR-07?
+- [ ] Apakah saya membuat status baru di luar yang ada di BR-07 dan BR-13?
+- [ ] Apakah saya menambah harga/tarif atau perhitungan biaya Private Training sebelum Q18/Q19 dijawab?
+- [ ] Apakah saya membuat payment gateway/pembayaran online padahal di luar cakupan?
 
 ## Fase 9: API Kelas, Absensi, dan Kuota
 
-**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q5, Q6, Q7, Q9, Q16.
+**Tanya dulu:** cek `docs/DECISIONS.md`; tanyakan yang masih kosong: Q5, Q6, Q7, Q16, Q20 (kuota/absensi sesi LIBUR/Pindah Jadwal). Q9 sudah dijawab 2026-12-17.
 
 - [ ] API CRUD sesi Boxing dan Muay Thai (kapasitas default 20, tidak bisa lebih)
-- [ ] Identifikasi member sesuai Q9
+- [ ] API perubahan jadwal Admin: tandai sesi asli LIBUR atau PINDAH JADWAL dengan tanggal/sesi/kelas pengganti, alasan, admin, dan waktu; validasi role Admin/Super Admin; simpan riwayat/audit log
+- [ ] Aturan kuota dan absensi untuk sesi LIBUR/Pindah Jadwal sesuai Q20 (jangan mengarang sebelum dijawab)
+- [ ] API notifikasi in-app untuk member terdampak saat perubahan jadwal dibuat/diperbarui
+- [ ] Tampilkan perubahan jadwal dan sesi pengganti di dashboard Admin serta kalender/jadwal member (`/user`, `/user/jadwal`) beserta notifikasinya; hapus mock terkait
+- [ ] Identifikasi member sesuai Q9 (sesi login Member, data hanya milik sendiri)
 - [ ] Validasi absen: membership aktif, absensi ganda, kuota
 - [ ] Buat QR absensi (Pending) dan reservasi kuota yang aman terhadap permintaan bersamaan
 - [ ] Lepas kuota saat QR ditolak atau kedaluwarsa
 - [ ] Verifikasi Admin untuk absensi: cek ulang membership, setujui/tolak, simpan admin dan waktu
 - [ ] Koreksi absensi dengan alasan dan audit log
-- [ ] Sambungkan halaman Fase 2 (absen) dan Fase 4 (sesi, scan absensi, koreksi)
+- [ ] Sambungkan halaman Fase 2 (absen) dan Fase 4 (sesi, perubahan jadwal, scan absensi, koreksi)
 
 **Cek akhir:**
 
@@ -368,12 +403,17 @@ Setiap fase backend berakhir dengan **menyambungkan halaman frontend terkait ke 
 - [ ] Apakah member tidak aktif ditolak, termasuk jika membership berakhir setelah QR dibuat?
 - [ ] Apakah kuota kembali saat QR ditolak atau kedaluwarsa?
 - [ ] Apakah approve dua kali tidak membuat absensi ganda?
-- [ ] Apakah AC-05, AC-06, AC-07, dan AC-08 terpenuhi?
+- [ ] Apakah sesi LIBUR/PINDAH JADWAL beserta sesi pengganti dan alasannya tampil di dashboard Admin dan kalender member?
+- [ ] Apakah member terdampak menerima notifikasi in-app dan tidak ada notifikasi ke kanal luar?
+- [ ] Apakah hanya Admin/Super Admin yang dapat mengubah jadwal dan Member tidak bisa mengubah jadwal?
+- [ ] Apakah aturan kuota/absensi mengikuti Q20?
+- [ ] Apakah AC-05, AC-06, AC-07, AC-08, AC-13, dan AC-16 terpenuhi?
 
 **Cek jalur:**
 
 - [ ] Apakah saya mengerjakan dashboard atau keuangan? (Itu Fase 10.)
 - [ ] Apakah saya menerapkan kuota Visit atau mengirim notifikasi ke kanal luar padahal Q6/Q12 tidak menjawab itu?
+- [ ] Apakah saya mengarang aturan kuota/absensi sesi pengganti sebelum Q20 dijawab?
 - [ ] Apakah mekanisme identifikasi member sesuai jawaban Q9?
 
 ## Fase 10: API Dashboard dan Keuangan
@@ -386,22 +426,24 @@ Satu endpoint ringkasan per kartu dashboard agar tiap kartu bisa dimuat dan gaga
 - [ ] API rekap absensi per minggu/bulan dengan filter kelas, plus total dan rata-rata
 - [ ] API status member (aktif, akan berakhir, tidak aktif; jumlah dan persen)
 - [ ] API uang masuk dan keluar per bulan (6 bulan/bulan ini)
-- [ ] API kapasitas sesi hari ini (terisi per sesi, total, status penuh), dihitung dari data kuota yang sama dengan Fase 9
-- [ ] API jumlah antrean verifikasi (pendaftaran, QR absensi, visit belum lunas)
+- [ ] API kapasitas sesi hari ini (terisi per sesi, total, status penuh), dihitung dari data kuota yang sama dengan Fase 9; sesi LIBUR tidak dihitung sebagai kapasitas dan sesi pengganti mengikuti aturan Q20
+- [ ] API jumlah antrean verifikasi (pendaftaran, QR absensi, visit belum lunas, perpanjangan, Private Training)
 - [ ] API pemasukan per sumber (Membership Umum/Pelajar, Visit Umum/Pelajar)
 - [ ] API member segera berakhir dengan jumlah total
 - [ ] API pengeluaran (CRUD dengan audit log)
 - [ ] API rekap pemasukan membership dan visit per kategori
-- [ ] Cashflow bersih per periode (pemasukan terkonfirmasi − pengeluaran) dan riwayat transaksi
+- [ ] Cashflow bersih per periode (pemasukan terkonfirmasi − pengeluaran) dan riwayat transaksi; pastikan pemasukan perpanjangan baru muncul setelah pembayaran dikonfirmasi Admin
+- [ ] Tampilkan penanda LIBUR/Pindah Jadwal dan sesi pengganti pada kartu/agenda dashboard Admin terkait
 - [ ] Sambungkan halaman Fase 3 dan Fase 5, hapus semua data mock yang tersisa
 
 **Cek akhir:**
 
 - [ ] Apakah hanya transaksi terkonfirmasi yang masuk pemasukan?
+- [ ] Apakah pemasukan perpanjangan baru muncul setelah pembayaran dikonfirmasi Admin dan masa aktif baru sudah benar (Q2/Q3)?
 - [ ] Apakah ada test cashflow dengan data contoh yang cocok dengan hitungan manual?
 - [ ] Apakah angka tiap kartu dashboard cocok dengan data mentah (termasuk jumlah per kelas yang dijumlahkan sama dengan total)?
 - [ ] Apakah total "Pemasukan per sumber" sama dengan KPI Uang masuk, dan batang kapasitas sama dengan kuota di database?
-- [ ] Apakah AC-09 dan AC-10 terpenuhi?
+- [ ] Apakah AC-09, AC-10, dan AC-12 terpenuhi?
 - [ ] Apakah tidak ada data mock tersisa di kode produksi?
 
 **Cek jalur:**
@@ -413,16 +455,19 @@ Satu endpoint ringkasan per kartu dashboard agar tiap kartu bisa dimuat dan gaga
 
 **Tanya dulu:** tidak ada.
 
-- [ ] Test alur: daftar → aktivasi → absen → verifikasi
+- [ ] Test alur: daftar/Buat Member → aktivasi → absen → verifikasi
 - [ ] Test alur: visit → verifikasi → pemasukan
-- [ ] Test akses per role di semua route Admin (termasuk kartu keuangan sesuai QD6)
+- [ ] Test alur: pengajuan perpanjangan → verifikasi/pembayaran Admin → masa aktif baru + pemasukan (dan tidak berubah sebelum konfirmasi)
+- [ ] Test alur: perubahan jadwal LIBUR/Pindah Jadwal → tampil di dashboard dan kalender member → notifikasi in-app
+- [ ] Test alur: pengajuan Private Training → setujui/tolak dengan alasan → notifikasi in-app
+- [ ] Test akses per role di semua route Admin dan Member (termasuk kartu keuangan sesuai QD6; Member hanya data sendiri)
 - [ ] Bandingkan tampilan akhir dashboard dengan `docs/design/dashboard-admin.jpeg` di desktop, tablet, dan ponsel
 - [ ] Pastikan tidak ada secret di repo
 - [ ] Jalankan seluruh lint, typecheck, test, build
 
 **Cek akhir:**
 
-- [ ] Apakah setiap AC-01 sampai AC-11 punya test atau bukti tertulis?
+- [ ] Apakah setiap AC-01 sampai AC-16 punya test atau bukti tertulis?
 - [ ] Apakah semua test lulus dan hasilnya dilaporkan apa adanya?
 
 **Cek jalur:**
@@ -442,6 +487,9 @@ Satu endpoint ringkasan per kartu dashboard agar tiap kartu bisa dimuat dan gaga
 - Sistem operasi pengembangan: Windows (win32).
 - Deploy: Vercel + PostgreSQL terkelola (default, belum dikonfirmasi user).
 - Fase 1–5 memakai data mock lewat satu lapisan akses data; diganti ke API di Fase 6–10.
+- Keputusan 2026-12-17: Private Training masuk cakupan; login Member memakai email/username + password (Q9); perpanjangan hanya tunai di camp dengan verifikasi Admin (pembayaran online dihapus, QD53); periode perpanjangan bulan kalender mulai setelah tanggal akhir lama (Q2/Q3); perubahan jadwal memakai sesi asli LIBUR/Pindah Jadwal + sesi pengganti dengan notifikasi in-app; Buat Member berstatus Pending sampai disetujui dan lunas (QD51–QD56). Fitur-fitur ini belum diimplementasikan dan wajib selesai sampai database/API sebelum dinyatakan selesai.
+- Animasi GSAP halaman Member memakai `gsap@3.15.1` yang sudah terpasang (dipakai di halaman user); tidak perlu dependency baru. Wajib menghormati `prefers-reduced-motion` dan tetap ringan di mobile.
+- Database belum dipasang per 2026-12-17; Prisma/PostgreSQL masuk Fase 6. Pertanyaan terbuka baru: Q19 (biaya/kuota/pembatalan Private Training), Q20 (kuota/absensi sesi LIBUR/Pindah Jadwal), Q21 (kredensial Buat Member).
 - Acuan tampilan Admin: `docs/design/dashboard-admin.jpeg`. Data mock memakai angka dari gambar itu. Gambar belum tersedia per 2026-12-03; perbandingan visual dashboard masih tertunda.
 - Grafik utama dashboard FCC memakai Recharts yang sudah ada dari template Capitalio (`AreaChart`, `BarChart`, `PieChart`) dan komponen bersama `DashboardChartTooltip`; tidak ada dependency chart baru. Empat kartu KPI tidak memakai grafik mini; hanya label, ikon, angka, chip perubahan, rincian, dan panah detail. Tidak ada target progress Portfolio return karena PRD/TASKS tidak menetapkan angka target member.
 - Layout dashboard FCC memakai `DashboardLayout` Capitalio tanpa sidebar (`sidebar={null}`), dengan prop `className="bg-fcc-bg"` dan `surfaceClassName="bg-fcc-bg"` (QD20; `--fcc-bg: #ECECE8`); navigasi terdiri dari navbar utilitas full-width di atas (logo kiri; Pengaturan/Notifikasi/Unduh/avatar) dan dock tetap di bawah tengah untuk tab utama. Konten tetap FCC dan diberi ruang bawah agar tidak tertutup dock. Komponen Capitalio lama tetap ada; `DashboardLayout` hanya ditambah dukungan sidebar opsional.

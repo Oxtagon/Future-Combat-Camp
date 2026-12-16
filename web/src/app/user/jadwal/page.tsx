@@ -10,23 +10,98 @@ import {
 } from "@/components/ui/cell-to-card-calendar-expansion";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
 import {
+  userClassChanges,
   userClassInfo,
+  userMember,
   userScheduleCalendar,
   userScheduleWeeks,
 } from "@/lib/data/user";
+import { formatDateLongId, parseIsoDate, toIsoDate } from "@/lib/date";
 
-const scheduleEvents: CellToCardCalendarEvent[] = userScheduleWeeks.flatMap((week) =>
-  week.days.map((day) => ({
-    date: Number(day.date),
-    title: day.className,
-    description: day.detail,
-    badge: day.badge ?? "Akan datang",
-    status: day.status,
-    weekLabel: week.label,
-    action:
-      day.status === "today" ? { href: "/user", label: "Absen" } : undefined,
-  })),
-);
+function buildScheduleEvents(): CellToCardCalendarEvent[] {
+  const { year, month } = userScheduleCalendar;
+  const eventsByDate = new Map<number, CellToCardCalendarEvent>();
+
+  userScheduleWeeks.forEach((week) => {
+    week.days.forEach((day) => {
+      const dateNumber = Number(day.date);
+      const iso = toIsoDate(new Date(year, month, dateNumber));
+      const change = userClassChanges.find(
+        (item) =>
+          item.date === iso && item.classKey === userMember.classKey,
+      );
+
+      if (!change) {
+        eventsByDate.set(dateNumber, {
+          date: dateNumber,
+          title: day.className,
+          description: day.detail,
+          badge: day.badge ?? "Akan datang",
+          status: day.status,
+          weekLabel: week.label,
+          action:
+            day.status === "today"
+              ? { href: "/user", label: "Absen" }
+              : undefined,
+        });
+        return;
+      }
+
+      eventsByDate.set(dateNumber, {
+        date: dateNumber,
+        title: `${day.className} · ${change.type}`,
+        description:
+          change.type === "PINDAH JADWAL" && change.replacementDate
+            ? `Sesi ${change.sessionLabel} dipindah ke ${formatDateLongId(change.replacementDate)} · ${change.replacementSessionLabel ?? "—"}. Sesi lain tetap sesuai jadwal. Alasan: ${change.reason}.`
+            : `Sesi ${change.sessionLabel} LIBUR. Alasan: ${change.reason}.`,
+        badge: change.type,
+        status: change.type === "LIBUR" ? "absent" : "upcoming",
+        weekLabel: week.label,
+      });
+    });
+  });
+
+  userClassChanges.forEach((change) => {
+    if (change.type !== "PINDAH JADWAL" || !change.replacementDate) return;
+    const replacement = parseIsoDate(change.replacementDate);
+    if (
+      !replacement ||
+      replacement.getMonth() !== month ||
+      replacement.getFullYear() !== year
+    ) {
+      return;
+    }
+
+    const dayNumber = replacement.getDate();
+    const replacementClass =
+      change.replacementClassKey === "boxing" ? "Boxing" : "Muay Thai";
+    const note = `Pengganti ${change.sessionLabel} dari ${formatDateLongId(change.date)} · ${replacementClass} ${change.replacementSessionLabel ?? ""}. Alasan: ${change.reason}.`;
+    const existing = eventsByDate.get(dayNumber);
+
+    if (existing) {
+      eventsByDate.set(dayNumber, {
+        ...existing,
+        title: `${existing.title} + Pengganti`,
+        description: `${existing.description} ${note}`,
+        badge: "Ada pengganti",
+      });
+      return;
+    }
+
+    eventsByDate.set(dayNumber, {
+      date: dayNumber,
+      title: `${replacementClass} · Sesi Pengganti`,
+      description: note,
+      badge: "Pengganti",
+      status: "upcoming",
+      weekLabel: "Jadwal pengganti",
+    });
+  });
+
+  return Array.from(eventsByDate.values());
+}
+
+const scheduleEvents = buildScheduleEvents();
 
 export default function UserSchedulePage() {
   const isLoading = useUserPageLoading();
@@ -75,6 +150,35 @@ export default function UserSchedulePage() {
       </section>
 
       <section className="relative z-10 flex-1 rounded-t-[2.75rem] bg-white px-5 pb-28 pt-6 text-[#101633]">
+        {userClassChanges.length > 0 ? (
+          <div className="mb-5 space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7a642e]">
+              Perubahan jadwal
+            </p>
+            {userClassChanges.map((change) => (
+              <div
+                key={change.id}
+                className="rounded-2xl border border-[#efd394] bg-[#fff5dc] p-3 text-[#6b4f12]"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-[#6b4f12] px-2.5 py-1 text-[10px] font-extrabold text-white">
+                    {change.type}
+                  </span>
+                  <span className="text-[13px] font-extrabold">
+                    {formatDateLongId(change.date)} · {change.sessionLabel}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[12px] font-medium leading-5">
+                  {change.type === "PINDAH JADWAL" && change.replacementDate
+                    ? `Pindah ke ${formatDateLongId(change.replacementDate)} · ${change.replacementSessionLabel ?? "—"}. `
+                    : "Sesi libur. "}
+                  Alasan: {change.reason}.
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         <CellToCardCalendarExpansion
           year={userScheduleCalendar.year}
           month={userScheduleCalendar.month}

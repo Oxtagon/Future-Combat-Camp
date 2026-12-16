@@ -1,7 +1,11 @@
 import type { ClassKey } from "./dashboard";
 import dummy from "./dummy.json";
 
-export type MemberStatus = "Aktif" | "Akan berakhir" | "Tidak aktif";
+export type MemberStatus =
+  | "Aktif"
+  | "Akan berakhir"
+  | "Tidak aktif"
+  | "Pending";
 export type MemberCategory = "Umum" | "Pelajar";
 
 export type MemberRecord = {
@@ -17,6 +21,10 @@ export type MemberRecord = {
   memberSince: string;
   daysLeft?: number;
   history: { label: string; detail: string }[];
+  email?: string;
+  birthDate?: string;
+  gender?: string;
+  packageLabel?: string;
 };
 
 export const memberSummary = {

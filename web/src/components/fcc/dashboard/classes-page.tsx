@@ -1,19 +1,30 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   attendanceRecap,
   classOverviews,
+  scheduleChanges as initialScheduleChanges,
   type RecapStatus,
+  type ScheduleChange,
+  type ScheduleChangeType,
 } from "@/lib/data/classes";
 import { dashboardToday, type ClassKey } from "@/lib/data/dashboard";
+import {
+  addDaysIso,
+  formatDateId,
+  formatDateLongId,
+  parseIsoDate,
+} from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { ClassAttendanceBarChart } from "./charts";
 import {
   AvatarInitials,
   Badge,
   DashboardCard,
+  EmptyState,
   ProgressBar,
   SegmentedPills,
 } from "./ui";
@@ -56,6 +67,22 @@ export function FccClassesPage() {
     text: string;
   } | null>(null);
 
+  const tomorrowIso = addDaysIso(dashboardToday.iso, 1);
+  const [scheduleChangeList, setScheduleChangeList] =
+    useState<ScheduleChange[]>(initialScheduleChanges);
+  const [changeDate, setChangeDate] = useState(dashboardToday.iso);
+  const [changeSessionLabel, setChangeSessionLabel] = useState("Sesi 1");
+  const [changeType, setChangeType] = useState<ScheduleChangeType>("LIBUR");
+  const [replacementDate, setReplacementDate] = useState(tomorrowIso);
+  const [replacementClassKey, setReplacementClassKey] =
+    useState<ClassKey>("boxing");
+  const [replacementSession, setReplacementSession] = useState("Sesi 1");
+  const [changeReason, setChangeReason] = useState("");
+  const [changeNotice, setChangeNotice] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+
   const [recapRows, setRecapRows] = useState(attendanceRecap);
   const [correctionMemberId, setCorrectionMemberId] = useState("recap-nadia");
   const [correctionStatus, setCorrectionStatus] =
@@ -83,6 +110,10 @@ export function FccClassesPage() {
       String(sessionOverrides[firstSession.id] ?? firstSession.capacity),
     );
     setSessionNotice(null);
+    setChangeSessionLabel(firstSession.label);
+    setReplacementClassKey(next);
+    setReplacementSession(firstSession.label);
+    setChangeNotice(null);
     const firstRecap = recapRows.find((row) => row.classKey === next);
     setCorrectionMemberId(firstRecap?.id ?? "");
     setCorrectionReason("");
@@ -121,6 +152,89 @@ export function FccClassesPage() {
     setSessionNotice({
       tone: "success",
       text: `Kapasitas ${selectedSession.label} ${overview.label} disimpan (data contoh).`,
+    });
+  }
+
+  function saveScheduleChange() {
+    if (!parseIsoDate(changeDate)) {
+      setChangeNotice({
+        tone: "error",
+        text: "Tanggal sesi tidak valid.",
+      });
+      return;
+    }
+    const reason = changeReason.trim();
+    if (!reason) {
+      setChangeNotice({
+        tone: "error",
+        text: "Alasan perubahan wajib diisi.",
+      });
+      return;
+    }
+    if (changeType === "PINDAH JADWAL") {
+      if (!parseIsoDate(replacementDate)) {
+        setChangeNotice({
+          tone: "error",
+          text: "Tanggal pengganti wajib diisi.",
+        });
+        return;
+      }
+      if (
+        replacementDate === changeDate &&
+        replacementClassKey === classKey &&
+        replacementSession === changeSessionLabel
+      ) {
+        setChangeNotice({
+          tone: "error",
+          text: "Tanggal, kelas, dan sesi pengganti harus berbeda dari sesi asli.",
+        });
+        return;
+      }
+    }
+    if (
+      scheduleChangeList.some(
+        (change) =>
+          change.date === changeDate &&
+          change.classKey === classKey &&
+          change.sessionLabel === changeSessionLabel,
+      )
+    ) {
+      setChangeNotice({
+        tone: "error",
+        text: `Sesi ${changeSessionLabel} ${overview.label} pada ${formatDateId(changeDate)} sudah ditandai.`,
+      });
+      return;
+    }
+
+    const newChange: ScheduleChange = {
+      id: `chg-${Date.now()}`,
+      date: changeDate,
+      classKey,
+      sessionLabel: changeSessionLabel,
+      type: changeType,
+      ...(changeType === "PINDAH JADWAL"
+        ? {
+            replacementDate,
+            replacementClassKey,
+            replacementSessionLabel: replacementSession,
+          }
+        : {}),
+      reason,
+      createdLabel: `${dashboardToday.label} · ${new Date().toLocaleTimeString(
+        "id-ID",
+        { hour: "2-digit", minute: "2-digit" },
+      )}`,
+    };
+
+    setScheduleChangeList((current) => [newChange, ...current]);
+    setChangeReason("");
+    setChangeNotice({
+      tone: "success",
+      text: `Sesi ${changeSessionLabel} ${overview.label} tanggal ${formatDateId(changeDate)} ditandai ${changeType}${
+        changeType === "PINDAH JADWAL"
+          ? ` (pengganti ${formatDateLongId(replacementDate)} · ${classStyle[replacementClassKey].label} · ${replacementSession})`
+          : ""
+      } (data contoh).`,
     });
   }
 
@@ -213,6 +327,202 @@ export function FccClassesPage() {
         </div>
       </DashboardCard>
 
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xl font-medium">Perubahan jadwal</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Penanda LIBUR / PINDAH JADWAL yang tampil di dashboard Admin
+                dan kalender member.
+              </p>
+            </div>
+            <Badge tone="neutral">
+              {scheduleChangeList.length} perubahan
+            </Badge>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {scheduleChangeList.length > 0 ? (
+              scheduleChangeList.map((change) => (
+                <ScheduleChangeItem key={change.id} change={change} />
+              ))
+            ) : (
+              <EmptyState
+                title="Belum ada perubahan jadwal"
+                description="Tandai sesi LIBUR atau PINDAH JADWAL lewat form di samping."
+              />
+            )}
+          </div>
+        </DashboardCard>
+
+        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xl font-medium">
+                Tandai sesi LIBUR / Pindah Jadwal
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Kelas aktif: {overview.label}. Pilih sesi hari ini, besok, atau
+                tanggal lain.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              { value: dashboardToday.iso, label: `Hari ini · ${formatDateId(dashboardToday.iso)}` },
+              { value: tomorrowIso, label: `Besok · ${formatDateId(tomorrowIso)}` },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={changeDate === option.value}
+                onClick={() => {
+                  setChangeDate(option.value);
+                  setChangeNotice(null);
+                }}
+                className={cn(
+                  "inline-flex h-10 items-center rounded-full px-4 text-sm font-medium transition-colors",
+                  changeDate === option.value
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-foreground/[0.04] text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Field label="Tanggal sesi">
+              <input
+                type="date"
+                value={changeDate}
+                onChange={(event) => {
+                  setChangeDate(event.target.value);
+                  setChangeNotice(null);
+                }}
+                className={fieldClassName}
+              />
+            </Field>
+            <Field label="Sesi asli">
+              <SelectField
+                value={changeSessionLabel}
+                onChange={(value) => {
+                  setChangeSessionLabel(value);
+                  setChangeNotice(null);
+                }}
+                label="Pilih sesi asli"
+              >
+                {overview.sessions.map((session) => (
+                  <option key={session.id} value={session.label}>
+                    {session.label} · {session.time}
+                  </option>
+                ))}
+              </SelectField>
+            </Field>
+          </div>
+
+          <div className="mt-3">
+            <Field label="Jenis perubahan">
+              <div className="flex gap-2">
+                {(["LIBUR", "PINDAH JADWAL"] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={changeType === type}
+                    onClick={() => {
+                      setChangeType(type);
+                      setChangeNotice(null);
+                    }}
+                    className={cn(
+                      "h-12 flex-1 rounded-2xl px-3 text-sm font-medium transition-colors",
+                      changeType === type
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-foreground/[0.04] text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          </div>
+
+          {changeType === "PINDAH JADWAL" ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Field label="Tanggal pengganti">
+                <input
+                  type="date"
+                  value={replacementDate}
+                  onChange={(event) => setReplacementDate(event.target.value)}
+                  className={fieldClassName}
+                />
+              </Field>
+              <Field label="Kelas pengganti">
+                <SelectField
+                  value={replacementClassKey}
+                  onChange={(value) =>
+                    setReplacementClassKey(value as ClassKey)
+                  }
+                  label="Pilih kelas pengganti"
+                >
+                  <option value="boxing">Boxing</option>
+                  <option value="muay-thai">Muay Thai</option>
+                </SelectField>
+              </Field>
+              <Field label="Sesi pengganti">
+                <SelectField
+                  value={replacementSession}
+                  onChange={setReplacementSession}
+                  label="Pilih sesi pengganti"
+                >
+                  {classOverviews[replacementClassKey].sessions.map(
+                    (session) => (
+                      <option key={session.id} value={session.label}>
+                        {session.label} · {session.time}
+                      </option>
+                    ),
+                  )}
+                </SelectField>
+              </Field>
+            </div>
+          ) : null}
+
+          <div className="mt-3">
+            <Field label="Alasan (wajib)">
+              <textarea
+                value={changeReason}
+                onChange={(event) => setChangeReason(event.target.value)}
+                rows={2}
+                placeholder="Contoh: Coach ada kegiatan"
+                className={cn(fieldClassName, "h-auto py-3")}
+              />
+            </Field>
+          </div>
+
+          <Button
+            type="button"
+            className="mt-3 h-12 w-full rounded-full text-sm font-medium"
+            onClick={saveScheduleChange}
+          >
+            Simpan perubahan jadwal
+          </Button>
+
+          {changeNotice ? (
+            <div className="mt-3">
+              <Notice tone={changeNotice.tone}>{changeNotice.text}</Notice>
+            </div>
+          ) : null}
+
+          <p className="mt-2 text-xs text-muted-foreground">
+            Penanda ini tidak mengubah kuota atau absensi sesi asli (aturan
+            menunggu Q20).
+          </p>
+        </DashboardCard>
+      </div>
+
       <div className="grid min-w-0 gap-4 xl:grid-cols-[0.95fr_1.05fr]">
         <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">
@@ -224,6 +534,12 @@ export function FccClassesPage() {
               const cap =
                 sessionOverrides[session.id] ?? session.capacity;
               const isFull = session.filled >= cap;
+              const sessionChange = scheduleChangeList.find(
+                (change) =>
+                  change.date === dashboardToday.iso &&
+                  change.classKey === classKey &&
+                  change.sessionLabel === session.label,
+              );
 
               return (
                 <div
@@ -238,6 +554,9 @@ export function FccClassesPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {sessionChange ? (
+                        <ScheduleTypeBadge type={sessionChange.type} />
+                      ) : null}
                       {session.pending > 0 ? (
                         <Badge tone="ending">
                           {session.pending} menunggu verifikasi
@@ -260,6 +579,22 @@ export function FccClassesPage() {
                       ? "Kuota sudah terpakai. Kuota kembali jika QR ditolak atau kedaluwarsa."
                       : `Sisa ${Math.max(0, cap - session.filled)} tempat`}
                   </p>
+                  {sessionChange ? (
+                    <p
+                      className={cn(
+                        "mt-3 rounded-xl px-3 py-2 text-xs",
+                        sessionChange.type === "LIBUR"
+                          ? "bg-fcc-negative/10 text-fcc-negative"
+                          : "bg-fcc-ending/10 text-fcc-ending",
+                      )}
+                    >
+                      {sessionChange.type === "LIBUR"
+                        ? "Sesi ini LIBUR"
+                        : `Pindah ke ${changeReplacementLabel(sessionChange)}`}
+                      {" · "}
+                      {sessionChange.reason}
+                    </p>
+                  ) : null}
                 </div>
               );
             })}
@@ -506,23 +841,62 @@ export function FccClassesPage() {
 }
 
 
-function StatCard({
-  label,
-  value,
-  detail,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-}) {
+function ScheduleTypeBadge({ type }: { type: ScheduleChangeType }) {
+  return type === "LIBUR" ? (
+    <Badge className="border-fcc-negative/20 bg-fcc-negative/10 text-fcc-negative">
+      LIBUR
+    </Badge>
+  ) : (
+    <Badge tone="ending">PINDAH JADWAL</Badge>
+  );
+}
+
+function changeReplacementLabel(change: ScheduleChange) {
+  if (change.type !== "PINDAH JADWAL" || !change.replacementDate) return "—";
+  const classLabel =
+    change.replacementClassKey === "boxing"
+      ? "Boxing"
+      : change.replacementClassKey === "muay-thai"
+        ? "Muay Thai"
+        : "—";
+  return `${formatDateLongId(change.replacementDate)} · ${classLabel} · ${change.replacementSessionLabel ?? "—"}`;
+}
+
+function ScheduleChangeItem({ change }: { change: ScheduleChange }) {
+  const originalClass = classStyle[change.classKey];
+  const replacementClass = change.replacementClassKey
+    ? classStyle[change.replacementClassKey]
+    : null;
+
   return (
-    <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">
-        {value}
+    <div className="rounded-2xl bg-foreground/[0.03] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <ScheduleTypeBadge type={change.type} />
+        <Badge tone={originalClass.tone}>{originalClass.label}</Badge>
+        <span className="text-sm font-medium">
+          {formatDateLongId(change.date)} · {change.sessionLabel}
+        </span>
+      </div>
+      {change.type === "PINDAH JADWAL" && change.replacementDate ? (
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+          <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+          <span>
+            Pindah ke{" "}
+            <span className="font-medium">
+              {formatDateLongId(change.replacementDate)}
+            </span>{" "}
+            · {replacementClass?.label ?? "—"} ·{" "}
+            {change.replacementSessionLabel ?? "—"}
+          </span>
+        </p>
+      ) : null}
+      <p className="mt-1.5 text-sm text-muted-foreground">
+        Alasan: {change.reason}
       </p>
-      <p className="mt-2 text-xs text-muted-foreground">{detail}</p>
-    </DashboardCard>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Dibuat {change.createdLabel}
+      </p>
+    </div>
   );
 }
 

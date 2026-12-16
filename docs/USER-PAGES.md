@@ -15,14 +15,14 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 | `/` | Halaman utama | `Login.png` | Redirect ke `/login`; tidak ada konten terpisah di akar situs. |
 | `/login` | Masuk / pilih peran | `Login.png` | Logo Future Combat Camp, judul, tombol putih **Lanjut sebagai Member**, tombol glass **Lanjut sebagai Visitor**, dan tautan **Registrasi disini**. Latar Heatwave penuh sampai bawah dengan progressive blur; Member membuka `/login/member`, Visitor membuka `/login/visitor`, Registrasi membuka `/login/register`. |
 | `/login/register` | Form Registrasi | `Regist.png` | Kartu glass berisi Nama Lengkap, Email, Nomor Telepon, Umur (pemilih tanggal lahir), Jenis Kelamin, Kelas, dan Kategori. Tombol Registrasi hanya menampilkan toast sukses mock; belum membuat akun. |
-| `/login/member` | Masuk Member | `member.png` | Kartu glass dengan Username/Email dan Kata Sandi. Tombol Masuk membuka `/user` sebagai mock tanpa memeriksa kredensial; tautan Ubah kata sandi menampilkan toast. |
-| `/login/visitor` | Form Visitor | `visitor.png` | Kartu glass berisi Nama Lengkap, Nomor Telepon, Umur (pemilih tanggal lahir), Jenis Kelamin, Kelas, dan Kategori. Tombol QR Absensi membuka drawer QR contoh berstatus menunggu verifikasi admin, tanpa token asli atau masa berlaku. |
+| `/login/member` | Masuk Member | `member.png` | Kartu glass dengan tombol kembali ke `/login`, Username/Email, dan Kata Sandi. Tombol Masuk membuka `/user` sebagai mock tanpa memeriksa kredensial; tautan Ubah kata sandi menampilkan toast. |
+| `/login/visitor` | Form Visitor | `visitor.png` | Kartu glass dengan tombol kembali ke `/login`, berisi Nama Lengkap, Nomor Telepon, Umur (pemilih tanggal lahir), Jenis Kelamin, Kelas, dan Kategori. Tombol QR Absensi membuka pop-up QR contoh berlogo FCC dan berstatus menunggu verifikasi admin, tanpa token asli atau masa berlaku. |
 | `/user` | Beranda | `Beranda.png` | Sapaan Karina, logo brand di tengah header (menggantikan jam), minggu 6–13 Des, ringkasan 3 sesi, pemilih sesi berupa kartu `PaymentMethods` (label + jam), QR Absen drawer, kartu membership, dan kartu komunitas. Detail sesi di bawah pemilih ikut berubah. Saat mount, konten diganti skeleton shadcn selama 650 ms. Notifikasi memakai `LiquidNotification`. Dock nav Beranda/Jadwal/Riwayat/Profil tampil di semua route user. |
 | `/user/jadwal` | Jadwal | `Jadwal.png` | Kelas Muay Thai Sen · Rab · Jum, sesi 19.00–21.00 dan 21.00–23.00, kalender cue cell-to-card yang membuka agenda per tanggal, tautan Materi bergaya kartu profil; agenda hari ini menyediakan aksi Absen. |
 | `/user/materi` | Materi | `Materi.png` | Kurikulum Boxing 12 pertemuan/4 minggu, toggle Boxing/Muay Thai, accordion materi. Tautan masuk dari Profil; topbar tanpa tombol kembali. |
 | `/user/riwayat` | Riwayat Absensi | `Riwayat.png` | Ringkasan 2 hadir/1 tidak hadir/9 sisa, filter Semua/Hadir/Tidak hadir, kalender cue cell-to-card yang sama dengan legenda Hadir/Tidak hadir/Belum mulai di bawah tengah, navigasi bulan chevron (November/Desember), dan agenda per tanggal. |
 | `/user/profil` | Profil | `Profil.png` | Avatar, kelas/status, kartu Keanggotaan dan Data diri, tautan Materi latihan, Perpanjang member, Keluar. Ikon pensil edit profil ada di topbar kanan. |
-| `/user/perpanjang` | Perpanjang Member | `Member.png` | Status member, paket 1/3/6 bulan, pilihan kelas, total placeholder, tombol pembayaran. |
+| `/user/perpanjang` | Perpanjang Member | `Member.png` | Status member, paket 1/3/6 bulan, pilihan kelas, dua metode pembayaran (tunai di camp/verifikasi admin dan online/verifikasi otomatis), total placeholder, tombol pembayaran mock. |
 
 ## Data dan komponen
 
@@ -30,7 +30,7 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 - Shell halaman, topbar, bottom nav, dan toast: `web/src/components/fcc/user/user-shell.tsx`.
 - Skeleton: `UserHomeSkeleton` di `web/src/components/fcc/user/user-home-skeleton.tsx` serta `UserScheduleSkeleton`, `UserMaterialSkeleton`, `UserHistorySkeleton`, `UserProfileSkeleton`, dan `UserRenewalSkeleton` di `web/src/components/fcc/user/user-page-skeletons.tsx`. Semua memakai `Skeleton` dan hook `useUserPageLoading` (`web/src/hooks/use-user-page-loading.ts`) dengan jeda mock 650 ms.
 - Shell halaman publik (login, register, member, visitor; tanpa dock): `PublicPageShell` dan `PublicToast` di `web/src/components/fcc/user/public-shell.tsx`; latar Heatwave penuh sampai bawah. `/login` menambahkan progressive blur lima lapis.
-- Komponen form publik bersama: `PublicFormPage`, `PublicField`, `PublicInput`, `PublicSelect`, `PublicDateField`, dan `PublicSubmitButton` di `web/src/components/fcc/user/public-form.tsx`. Drawer QR visitor ada di `web/src/components/fcc/user/visitor-qr-sheet.tsx` dan memakai `MockQr`.
+- Komponen form publik bersama: `PublicFormPage`, `PublicField`, `PublicInput`, `PublicSelect`, `PublicDateField`, dan `PublicSubmitButton` di `web/src/components/fcc/user/public-form.tsx`. Pop-up QR visitor ada di `web/src/components/fcc/user/visitor-qr-sheet.tsx` dan memakai `MockQr` yang menyertakan logo FCC di tengah.
 - Pemilih sesi Beranda: `PaymentMethods` di `web/src/components/ui/payment-methods.tsx`, adaptasi MIT dari Bigbull UI/21st.dev karena registry 21st memerlukan API key. Mendukung ikon node kustom, roving tabindex, navigasi keyboard panah/Home/End, dan state terpilih biru; sesi tetap dikendalikan lewat id.
 - Notifikasi: `LiquidNotification` di `web/src/components/ui/liquid-glass-notification.tsx`, dipakai `UserToast` di `user-shell.tsx` dan `PublicToast` di `public-shell.tsx` dengan durasi 3600 ms. Logo brand penuh ditampilkan transparan tanpa background ikon.
 - Kalender: `CellToCardCalendarExpansion` di `web/src/components/ui/cell-to-card-calendar-expansion.tsx`; sel tanggal membuka kartu agenda, legenda bisa diletakkan di bawah, dan navigasi bulan memakai chevron. Dipakai di Jadwal dan Riwayat.
@@ -50,12 +50,12 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 - Member: Masuk membuka `/user` sebagai mock; Ubah kata sandi menampilkan toast.
 - Profil: tombol Keluar membuka `/login` sebagai mock; belum ada penghapusan sesi.
 - Registrasi: validasi UI lalu toast sukses mock; belum membuat akun atau halaman status.
-- Visitor: validasi UI lalu drawer QR contoh; data yang diisi ditampilkan di drawer.
+- Visitor: validasi UI lalu pop-up QR contoh; data yang diisi ditampilkan di pop-up.
 - Beranda menampilkan skeleton 650 ms saat mount, lalu data mock dan interaksi aktif.
 - Pilih sesi di Beranda; QR drawer menampilkan sesi yang dipilih.
 - Filter riwayat.
 - Toggle kurikulum dan accordion materi.
-- Pilih paket dan kelas perpanjangan.
+- Pilih paket, kelas, dan metode pembayaran perpanjangan.
 - Tombol yang belum punya alur backend menampilkan toast: notifikasi kosong dan pembayaran. Tombol Keluar di Profil membuka `/login` sebagai mock tanpa menghapus sesi.
 - Ikon pensil di topbar Profil baru menampilkan toast placeholder; form edit profil belum dibuat.
 
@@ -63,7 +63,7 @@ Semua halaman di bawah ini adalah **frontend dengan data mock**. `/login` adalah
 
 - **Q5/Q6/Q9/Q10/Q18 belum diputuskan.** `/login/member` hanya mock tampilan login; belum ada autentikasi, OTP, atau identifikasi member sesuai Q9. QR visitor hanya pola dekoratif; belum ada token, verifikasi, atau masa berlaku sesuai Q10. Form visitor tidak menerapkan kuota 20 karena Q6 belum dijawab.
 - **Umur memakai tanggal lahir.** Sesuai jawaban user 2026-12-10, field Umur di `/login/register` dan `/login/visitor` diisi lewat pemilih tanggal, bukan angka; tidak ada perhitungan umur. Q14 diperluas dengan field ini.
-- **Tarif ditunda (Q18).** Semua harga di halaman Perpanjang tetap `Rp [HARGA]`; tidak ada total atau perhitungan otomatis. Tombol pembayaran hanya menampilkan notice. Aturan periode/perpanjangan (Q2/Q3) belum diterapkan.
+- **Tarif ditunda (Q18).** Semua harga di halaman Perpanjang tetap `Rp [HARGA]`; tidak ada total atau perhitungan otomatis. Tombol pembayaran hanya menampilkan notice berdasarkan metode yang dipilih (tunai/online), tanpa payment gateway; payment gateway masih di luar cakupan `PRD.md` bagian 2. Aturan periode/perpanjangan (Q2/Q3) belum diterapkan.
 - **Materi Muay Thai belum punya isi.** Gambar hanya menyediakan kurikulum Boxing; tab Muay Thai menampilkan keadaan kosong dan tidak mengarang materi.
 - **Materi tidak masuk bottom nav.** Bottom nav desain tetap 4 tab; tautan Materi diletakkan di kartu Keanggotaan Profil.
 - **Akar situs mengarah ke login.** `/` redirect ke `/login`; halaman user tetap diakses lewat alur login mock, bukan dari tautan publik langsung.

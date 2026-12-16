@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { Children, isValidElement, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
-import { CalendarDays, Eye, EyeOff, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, EyeOff, X, type LucideIcon } from "lucide-react";
 import { AnimatedDropdown, type AnimatedDropdownOption } from "@/components/ui/animated-dropdown";
 import { DateWheelPicker } from "@/components/ui/date-wheel-picker";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +19,7 @@ export function PublicFormPage({
   className,
   cardClassName,
   topClassName = "mt-[62px]",
+  backHref,
 }: {
   title?: string;
   titleTone?: "violet" | "gold";
@@ -25,10 +27,20 @@ export function PublicFormPage({
   className?: string;
   cardClassName?: string;
   topClassName?: string;
+  backHref?: string;
 }) {
   return (
     <main className={cn("flex min-h-svh flex-col px-2.5 pb-8", className)}>
-      <header className="flex shrink-0 justify-center pt-[25px]">
+      <header className="relative flex shrink-0 justify-center pt-[25px]">
+        {backHref ?
+          <Link
+            href={backHref}
+            aria-label="Kembali"
+            className="absolute left-4 top-[25px] flex size-10 items-center justify-center rounded-full border border-white/35 bg-white/15 text-white shadow-[0_8px_20px_rgba(13,9,30,0.18)] backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            <ArrowLeft className="size-5" />
+          </Link>
+        : null}
         <Image src="/brand/future-combat-camp.png" alt="Future Combat Camp" width={97} height={64} priority className="h-auto w-[97px] select-none" />
       </header>
 

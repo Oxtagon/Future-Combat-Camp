@@ -1,4 +1,6 @@
 import dummy from "./dummy.json";
+import { scheduleChanges } from "./classes";
+import { formatDateId, formatDateLongId } from "../date";
 
 export type UserSession = {
   id: string;
@@ -276,3 +278,50 @@ export const userMembershipClasses = [
     schedule: "Sen · Rab · Jum",
   },
 ];
+
+export type UserPaymentMethod = {
+  id: "tunai";
+  label: string;
+  description: string;
+  icon: "cash";
+};
+
+export const userPaymentMethods: UserPaymentMethod[] = [
+  {
+    id: "tunai",
+    label: "Tunai di camp",
+    description: "Bayar di camp, diverifikasi admin",
+    icon: "cash",
+  },
+];
+
+export const userQrBaseCode = "ABS-K4R2N9";
+
+export const userClassChanges = scheduleChanges.filter(
+  (change) =>
+    change.classKey === userMember.classKey ||
+    change.replacementClassKey === userMember.classKey,
+);
+
+export type UserNotification = {
+  id: string;
+  title: string;
+  body: string;
+  meta: string;
+};
+
+export const userNotifications: UserNotification[] = userClassChanges.map(
+  (change) => ({
+    id: change.id,
+    title: `${change.type} · ${formatDateId(change.date)} · ${change.sessionLabel}`,
+    body:
+      change.type === "PINDAH JADWAL" && change.replacementDate
+        ? `Sesi dipindah ke ${formatDateLongId(change.replacementDate)}${
+            change.replacementSessionLabel
+              ? ` · ${change.replacementSessionLabel}`
+              : ""
+          }. Alasan: ${change.reason}.`
+        : `Sesi libur. Alasan: ${change.reason}.`,
+    meta: `Dibuat ${change.createdLabel}`,
+  }),
+);

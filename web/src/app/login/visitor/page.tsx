@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { UserRound } from "lucide-react";
 import { PublicPageShell } from "@/components/fcc/user/public-shell";
 import { PublicDateField, PublicField, PublicFormPage, PublicInput, PublicSelect, PublicSubmitButton } from "@/components/fcc/user/public-form";
 import { VisitorQrSheet, type VisitorQrDetails } from "@/components/fcc/user/visitor-qr-sheet";
@@ -22,7 +21,7 @@ export default function VisitorPage() {
 
   return (
     <PublicPageShell>
-      <PublicFormPage title="Form Visitor" topClassName="mt-[52px]">
+      <PublicFormPage title="Form Visitor" topClassName="mt-[52px]" backHref="/login">
         <form
           className="space-y-2.5"
           onSubmit={(event) => {

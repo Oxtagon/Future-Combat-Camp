@@ -76,7 +76,10 @@ export function UserTopBar({ title, right }: { title: string; right?: ReactNode 
 
 export function UserBottomNav() {
   const pathname = usePathname();
-  const isProfileDetail = pathname === "/user/materi" || pathname === "/user/perpanjang";
+  const isProfileDetail =
+    pathname === "/user/materi" ||
+    pathname === "/user/perpanjang" ||
+    pathname === "/user/private-training";
   const activeHref =
     userNavigation.find((item) =>
       item.href === "/user"

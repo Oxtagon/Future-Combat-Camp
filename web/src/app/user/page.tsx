@@ -3,13 +3,30 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Flame, QrCode, ShieldCheck, Users } from "lucide-react";
+import { Bell, Flame, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { QrSheet } from "@/components/fcc/user/qr-sheet";
 import { UserHomeSkeleton } from "@/components/fcc/user/user-home-skeleton";
 import { UserPageShell, UserToast } from "@/components/fcc/user/user-shell";
 import { PaymentMethods, type PaymentMethod } from "@/components/ui/payment-methods";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
-import { userMember, userSessions, userToday, userWeek, userWeekSummary } from "@/lib/data/user";
+import { formatDateLongId } from "@/lib/date";
+import {
+  userClassChanges,
+  userMember,
+  userNotifications,
+  userSessions,
+  userToday,
+  userWeek,
+  userWeekSummary,
+} from "@/lib/data/user";
 import { cn } from "@/lib/utils";
 
 const sessionOptions: PaymentMethod[] = userSessions.map((option) => ({
@@ -22,13 +39,10 @@ const sessionOptions: PaymentMethod[] = userSessions.map((option) => ({
 export default function UserHomePage() {
   const [selectedSession, setSelectedSession] = useState(0);
   const [qrOpen, setQrOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
   const session = userSessions[selectedSession];
-
-  function showNotificationNotice() {
-    setNotice("Belum ada notifikasi baru.");
-  }
 
   if (isLoading) {
     return (
@@ -56,7 +70,7 @@ export default function UserHomePage() {
             className="pointer-events-none absolute left-1/2 top-1/2 h-7 w-auto -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_0_3px_rgba(255,255,255,0.35)]"
           />
 
-          <button type="button" onClick={showNotificationNotice} aria-label="Notifikasi" className="relative ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
+          <button type="button" onClick={() => setNotifOpen(true)} aria-label="Notifikasi" className="relative ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
             <Bell className="size-3.5" />
             <span className="absolute right-1 top-1 size-2.5 rounded-full border-2 border-[#415ae8] bg-[#ff4d5f]" />
           </button>
@@ -106,6 +120,33 @@ export default function UserHomePage() {
       </section>
 
       <section className="relative z-10 flex flex-1 flex-col rounded-t-[2.75rem] bg-white px-8 pb-[4.5rem] pt-4 text-[#101633]">
+        {userClassChanges.length > 0 ? (
+          <div className="mb-3 space-y-2">
+            {userClassChanges.map((change) => (
+              <Link
+                key={change.id}
+                href="/user/jadwal"
+                className="block rounded-[1.25rem] border border-[#efd394] bg-[#fff5dc] p-3 text-[#6b4f12] transition-colors hover:bg-[#ffefc8]"
+              >
+                <p className="text-[11px] font-extrabold uppercase tracking-wide">
+                  {change.type} · {formatDateLongId(change.date)} ·{" "}
+                  {change.sessionLabel}
+                </p>
+                <p className="mt-1 text-[12px] font-medium leading-5">
+                  {change.type === "PINDAH JADWAL" && change.replacementDate
+                    ? `Pindah ke ${formatDateLongId(change.replacementDate)}${
+                        change.replacementSessionLabel
+                          ? ` · ${change.replacementSessionLabel}`
+                          : ""
+                      }. `
+                    : "Sesi libur. "}
+                  Alasan: {change.reason}. Lihat jadwal →
+                </p>
+              </Link>
+            ))}
+          </div>
+        ) : null}
+
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-extrabold tracking-tight">Pilih sesi hari ini</h2>
           <p className="shrink-0 pt-1 text-right text-[12px] leading-4 text-[#73809c]">{userToday.shortDate}</p>
@@ -177,6 +218,61 @@ export default function UserHomePage() {
 
       <UserToast message={notice} onClose={() => setNotice(null)} />
       <QrSheet open={qrOpen} onOpenChange={setQrOpen} session={session} />
+
+      <Sheet open={notifOpen} onOpenChange={setNotifOpen}>
+        <SheetContent
+          side="center"
+          showCloseButton={false}
+          className="max-w-[420px] rounded-[2rem] border-0 bg-white px-5 pb-6 pt-5 text-[#101633] shadow-[0_24px_70px_rgba(8,18,74,0.35)]"
+        >
+          <SheetHeader className="gap-0 p-0">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <SheetTitle className="text-xl font-extrabold tracking-tight">
+                  Notifikasi
+                </SheetTitle>
+                <SheetDescription className="mt-1 text-sm text-[#6d7994]">
+                  Pemberitahuan jadwal dan status pengajuan (data contoh).
+                </SheetDescription>
+              </div>
+              <SheetClose
+                render={
+                  <button
+                    type="button"
+                    aria-label="Tutup notifikasi"
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9]"
+                  />
+                }
+              >
+                <X className="size-5" />
+              </SheetClose>
+            </div>
+          </SheetHeader>
+
+          <div className="mt-4 space-y-2">
+            {userNotifications.length > 0 ? (
+              userNotifications.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-[#dfe7f5] bg-[#f8faff] p-4"
+                >
+                  <p className="text-sm font-extrabold">{item.title}</p>
+                  <p className="mt-1 text-[13px] leading-5 text-[#5f6c86]">
+                    {item.body}
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-[#7d88a0]">
+                    {item.meta}
+                  </p>
+                </article>
+              ))
+            ) : (
+              <p className="rounded-2xl bg-[#f5f7ff] px-4 py-5 text-center text-sm text-[#6d7994]">
+                Belum ada notifikasi baru.
+              </p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </UserPageShell>
   );
 }

@@ -12,8 +12,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useRotatingCode } from "@/hooks/use-rotating-code";
 import {
   userMember,
+  userQrBaseCode,
   userToday,
   type UserSession,
 } from "@/lib/data/user";
@@ -42,6 +44,7 @@ export function QrSheet({
 
 function QrSheetBody({ session }: { session: UserSession }) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const { code, secondsLeft, progress } = useRotatingCode(userQrBaseCode);
 
   useEffect(() => {
     const root = contentRef.current;
@@ -76,7 +79,7 @@ function QrSheetBody({ session }: { session: UserSession }) {
               QR Absen
             </SheetTitle>
             <SheetDescription className="mt-1 text-sm text-[#6d7994]">
-              Tunjukkan ke admin saat tiba
+              Tunjukkan ke admin saat tiba · kode berganti tiap 1 menit
             </SheetDescription>
           </div>
           <SheetClose
@@ -94,11 +97,27 @@ function QrSheetBody({ session }: { session: UserSession }) {
       </SheetHeader>
 
       <div data-qr-card className="mt-5 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
-        <MockQr className="mx-auto max-w-[240px] rounded-2xl" />
+        <MockQr
+          value={code}
+          className="mx-auto max-w-[240px] rounded-2xl"
+          label={`QR absen ${userMember.name}`}
+        />
         <div className="mt-4 text-center">
           <p className="text-base font-extrabold">{userMember.name}</p>
           <p className="mt-1 text-sm text-[#6d7994]">
             Muay Thai · {session.label} · {userToday.fullDate}
+          </p>
+          <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
+            {code}
+          </p>
+          <div className="mx-auto mt-2 h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[#dbe4ff]">
+            <div
+              className="h-full rounded-full bg-[#2046e9] transition-[width] duration-1000 ease-linear"
+              style={{ width: `${Math.round(progress * 100)}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-[#6d7994]">
+            Kode unik berganti dalam {secondsLeft} detik
           </p>
         </div>
       </div>

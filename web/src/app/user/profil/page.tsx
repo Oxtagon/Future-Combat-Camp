@@ -85,6 +85,12 @@ export default function UserProfilePage() {
           Perpanjang member
         </Link>
 
+        <Link
+          href="/user/private-training"
+          className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl border border-[#c9d7fb] bg-[#f5f7ff] text-base font-bold text-[#2046e9] transition-colors hover:bg-[#eef3ff]">
+          Ajukan Private Training
+        </Link>
+
         <Link href="/login" className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8]">
           Keluar
         </Link>

@@ -4,7 +4,7 @@
 
 ## 1. Ringkasan
 
-Aplikasi web responsif untuk camp **Boxing** dan **Muay Thai**: pendaftaran member, visit, absensi dengan QR/barcode yang diverifikasi Admin, kuota kelas, masa aktif membership, dan pencatatan keuangan.
+Aplikasi web responsif untuk camp **Boxing** dan **Muay Thai**: pendaftaran member, visit, absensi dengan QR/barcode yang diverifikasi Admin, kuota kelas, masa aktif membership, pengajuan perpanjangan, Private Training, perubahan jadwal kelas, dan pencatatan keuangan.
 
 Halaman awal punya dua tombol:
 
@@ -13,7 +13,7 @@ Halaman awal punya dua tombol:
 
 ## 2. Di Luar Cakupan
 
-Payment gateway, aplikasi native, payroll, inventaris, leaderboard, program latihan personal, integrasi pintu/turnstile.
+Payment gateway/pembayaran online, aplikasi native, payroll, inventaris, leaderboard, integrasi pintu/turnstile.
 
 **Ditunda:** tarif (harga membership dan visit, perhitungan otomatis, snapshot tarif, pengaturan tarif). Jangan menambahkan harga atau perhitungan tarif sampai ada keputusan (Q18). Untuk sementara, nominal transaksi diisi Admin saat konfirmasi pembayaran.
 
@@ -22,8 +22,8 @@ Payment gateway, aplikasi native, payroll, inventaris, leaderboard, program lati
 | Peran | Bisa apa |
 | --- | --- |
 | Calon member / Pengunjung | Halaman publik: daftar, isi form visit, lihat status pendaftaran |
-| Member | Ajukan absensi dan lihat statusnya (cara login: lihat Q9) |
-| Admin | Login; verifikasi QR, setujui pendaftaran dan pembayaran, kelola data, catat keuangan |
+| Member | Login email/username + password (Q9); ajukan absensi dan lihat statusnya; ajukan perpanjangan (bayar tunai di camp) dan Private Training; lihat jadwal, perubahan jadwal, dan notifikasi in-app |
+| Admin | Login; verifikasi QR, setujui pendaftaran dan pembayaran, buat member baru, tandai sesi LIBUR/Pindah Jadwal, kelola data, catat keuangan, pusat verifikasi seluruh pengajuan |
 | Super Admin | Semua hak Admin + akun, role, audit log |
 
 ## 4. Alur (Frontend dan Backend)
@@ -72,6 +72,46 @@ Visit hanya dihitung selesai dan masuk pemasukan jika data valid dan pembayaran 
 
 Setiap persetujuan menyimpan siapa Admin-nya dan kapan.
 
+### 4.5 Buat Member oleh Admin
+
+| Langkah | Frontend (halaman) | Backend (API/proses) | Fase FE / BE |
+| --- | --- | --- | --- |
+| 1. Admin membuka form Buat Member dan mengisi data member (field Q14) | Form Buat Member (Admin) | Validasi server; buat data berstatus **Pending** | 4 / 8 |
+| 2. Admin menyetujui dan mengonfirmasi pembayaran | Pusat verifikasi / antrean pendaftaran | Setujui + catat transaksi (nominal diisi Admin); membership aktif | 4 / 8 |
+| 3. Member login dan melihat status | Halaman member | Akun Member aktif; status Pending/Approved | 4, 2 / 6, 8 |
+
+### 4.6 Perpanjangan membership
+
+| Langkah | Frontend (halaman) | Backend (API/proses) | Fase FE / BE |
+| --- | --- | --- | --- |
+| 1. Member memilih paket dan kelas lalu mengirim pengajuan perpanjangan | Halaman perpanjangan member | Validasi server; simpan pengajuan berstatus **Pending** | 2 / 8 |
+| 2. Member membayar tunai di camp dan menunggu verifikasi Admin | Status pengajuan dan notifikasi in-app | - | 2 / 8 |
+| 3. Admin memeriksa pengajuan, menyetujui/menolak dengan alasan, dan mengonfirmasi pembayaran (nominal diisi Admin) | Pusat verifikasi Admin | Setujui + catat transaksi; perbarui masa aktif memakai bulan kalender mulai setelah tanggal akhir periode lama (Q2/Q3); buat notifikasi in-app | 4 / 8 |
+| 4. Member melihat status, masa aktif baru, dan notifikasi | Halaman perpanjangan/profil/notifikasi | Baca status pengajuan dan membership | 2 / 8 |
+
+Masa aktif dan pencatatan pemasukan/cashflow **hanya** berubah setelah Admin mengonfirmasi pembayaran.
+
+### 4.7 Private Training
+
+| Langkah | Frontend (halaman) | Backend (API/proses) | Fase FE / BE |
+| --- | --- | --- | --- |
+| 1. Member mengisi tanggal, waktu, jenis kelas, dan keterangan tambahan lalu mengirim pengajuan | Halaman Private Training member | Validasi server; simpan pengajuan berstatus **Pending** | 2 / 8 |
+| 2. Admin memeriksa detail di pusat verifikasi | Pusat verifikasi Admin | Ambil detail pengajuan | 4 / 8 |
+| 3. Admin menyetujui atau menolak dengan alasan | Pusat verifikasi Admin | Simpan keputusan, admin, waktu, alasan penolakan; buat notifikasi in-app | 4 / 8 |
+| 4. Member melihat status dan notifikasi | Halaman Private Training member | Baca status pengajuan | 2 / 8 |
+
+Aturan biaya, kuota, dan pembatalan Private Training menunggu Q19.
+
+### 4.8 Perubahan jadwal (LIBUR / Pindah Jadwal)
+
+| Langkah | Frontend (halaman) | Backend (API/proses) | Fase FE / BE |
+| --- | --- | --- | --- |
+| 1. Admin memilih sesi asli lalu menandai **LIBUR** atau **PINDAH JADWAL**; untuk pindah jadwal mengisi tanggal, sesi, dan kelas pengganti serta alasan | Halaman Kelas Admin | Validasi server; simpan perubahan dan sesi pengganti | 4 / 9 |
+| 2. Perubahan tampil jelas di dashboard Admin dan kalender member | Halaman Kelas Admin, Beranda/Jadwal member | Baca jadwal beserta perubahan | 4, 2 / 9 |
+| 3. Member menerima notifikasi in-app atas perubahan jadwal | Beranda/Jadwal/notifikasi member | Buat notifikasi in-app untuk member terdampak | 2 / 8, 9 |
+
+Aturan kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL menunggu Q20.
+
 ## 5. Fitur
 
 Kolom **Fase** merujuk ke `TASKS.md`: Fase 1–5 frontend (data mock), Fase 6–10 backend, Fase 11 pengujian.
@@ -92,6 +132,14 @@ Kolom **Fase** merujuk ke `TASKS.md`: Fase 1–5 frontend (data mock), Fase 6–
 | FR-12 | Login Admin, role Admin/Super Admin, seed akun Super Admin | Must | 3, 6 |
 | FR-14 | Daftar membership yang akan/sudah berakhir | Should | 4, 8 |
 | FR-15 | Audit log tindakan penting | Should | 5, 6 |
+| FR-16 | Buat Member oleh Admin melalui form; status Pending sampai disetujui dan pembayaran dikonfirmasi | Must | 4, 8 |
+| FR-17 | Perubahan jadwal kelas: LIBUR atau PINDAH JADWAL dengan tanggal, sesi, kelas pengganti, dan alasan | Must | 4, 9 |
+| FR-18 | Notifikasi in-app untuk perubahan jadwal dan status pengajuan member (tanpa WhatsApp/email, Q12) | Must | 2, 8, 9 |
+| FR-19 | Pengajuan perpanjangan oleh Member; bayar tunai di camp; verifikasi Admin; masa aktif dan cashflow hanya berubah setelah pembayaran dikonfirmasi | Must | 2, 8 |
+| FR-20 | Pengajuan Private Training oleh Member (tanggal, waktu, jenis kelas, keterangan) dan persetujuan/penolakan Admin dengan alasan | Must | 2, 8 |
+| FR-21 | Pusat verifikasi Admin untuk seluruh pengajuan (pendaftaran, QR absensi, visit belum lunas, perpanjangan, Private Training) | Must | 4, 8 |
+| FR-22 | Login Member (email/username + password) dan pembatasan akses role Member/Admin | Must | 6, 8, 9 |
+| FR-23 | Animasi GSAP pada halaman Member yang interaktif, ringan, dan tidak mengganggu performa/mobile | Must | 4 |
 
 Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena tarif ditunda. Nomor lain tidak diurutkan ulang agar rujukan di dokumen lain tetap berlaku.
 
@@ -107,13 +155,23 @@ Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena 
 | BR-06 | Perpanjangan membuat periode baru; periode lama tetap tersimpan. |
 | BR-07 | Status memakai state jelas: Pending, Approved, Rejected, Expired, Paid sesuai konteks. |
 | BR-08 | Cashflow bersih = pemasukan terkonfirmasi − pengeluaran tercatat pada periode yang sama. |
+| BR-09 | Perpanjangan membership: pengajuan member berstatus Pending; masa aktif hanya diperbarui dan pemasukan/cashflow hanya dicatat setelah Admin mengonfirmasi pembayaran tunai di camp (nominal diisi Admin). Periode baru memakai bulan kalender dan mulai setelah tanggal akhir periode lama (Q2/Q3). |
+| BR-10 | Perubahan jadwal: Admin menandai sesi asli LIBUR atau PINDAH JADWAL dengan alasan; untuk PINDAH JADWAL wajib menentukan tanggal, sesi, dan kelas pengganti. Perubahan tampil di dashboard Admin dan kalender member serta membuat notifikasi in-app. Aturan kuota/absensi sesi asli menunggu Q20. |
+| BR-11 | Private Training: pengajuan member berstatus Pending sampai Admin menyetujui atau menolak dengan alasan; aturan biaya dan kuota menunggu Q19. |
+| BR-12 | Akses role: Member hanya dapat melihat dan mengajukan data miliknya sendiri; endpoint dan halaman Admin menolak role Member, endpoint Member menolak role Admin. |
+| BR-13 | Status pengajuan perpanjangan dan Private Training memakai Pending/Approved/Rejected; perubahan jadwal memakai penanda LIBUR/PINDAH JADWAL. |
 
 ## 7. Data
 
 | Entitas | Isi minimum |
 | --- | --- |
-| Member | nama, telepon, kategori, tanggal daftar, status |
+| Member | nama, email, telepon, tanggal lahir, jenis kelamin, kategori, kelas, tanggal daftar, status |
+| Akun Member | member, email/username, password hash, status |
 | Membership | member, tanggal mulai, tanggal akhir, status |
+| Pengajuan Perpanjangan | member, paket (durasi), kelas, status, tanggal pengajuan, admin verifikator, alasan penolakan, transaksi, waktu keputusan |
+| Pengajuan Private Training | member, tanggal, waktu, jenis kelas, keterangan, status, tanggal pengajuan, admin verifikator, alasan penolakan, waktu keputusan |
+| Perubahan Jadwal | sesi asli, tipe (LIBUR/PINDAH JADWAL), tanggal/sesi/kelas pengganti, alasan, admin, waktu |
+| Notifikasi | member, tipe, judul, isi, referensi, status baca, waktu |
 | Visit | nama, kontak, kategori, waktu, status |
 | Class | jenis (Boxing/Muay Thai), status |
 | Session | kelas, tanggal, jam mulai/selesai, kapasitas (default 20), status |
@@ -128,14 +186,16 @@ Constraint database: unik untuk absensi (member + sesi) dan token QR.
 
 ## 8. Persyaratan Teknis
 
-- Dashboard wajib login; kontrol akses per role di semua endpoint Admin.
-- Password di-hash. Tidak ada secret di kode; pakai environment variable dan `.env.example`.
+- Dashboard Admin dan halaman Member wajib login; kontrol akses per role (Admin/Super Admin/Member) di semua endpoint.
+- Login Member memakai email/username + password (Q9); password di-hash. Tidak ada secret di kode; pakai environment variable dan `.env.example`.
 - Validasi di server, bukan hanya di UI.
 - Verifikasi QR dan konfirmasi pembayaran tidak boleh menghasilkan data ganda jika dipanggil dua kali.
 - Pemeriksaan kuota dilakukan di server/database dan aman terhadap permintaan bersamaan.
-- Data pribadi hanya tampil untuk role berwenang.
+- Data pribadi hanya tampil untuk role berwenang; Member hanya mengakses datanya sendiri.
+- Notifikasi ke member hanya in-app (halaman status/notifikasi); tanpa WhatsApp/email (Q12).
+- Animasi GSAP pada halaman Member harus ringan, tidak mengganggu performa, menghormati `prefers-reduced-motion`, dan aman di desktop, tablet, serta ponsel.
 - Responsif di desktop, tablet, dan smartphone.
-- Frontend dibangun lebih dulu dengan data mock yang bentuknya mengikuti bagian 7; backend menyusul dan menggantikan mock.
+- Frontend dibangun lebih dulu dengan data mock yang bentuknya mengikuti bagian 7; backend menyusul dan menggantikan mock. Fitur baru (Buat Member, perubahan jadwal, pengajuan perpanjangan, Private Training, pusat verifikasi) tidak dianggap selesai sebelum tersambung ke database/API pada fase backend terkait; tidak ada fitur baru yang berhenti di UI dummy.
 
 ## 9. Kriteria Selesai (MVP)
 
@@ -151,6 +211,11 @@ Constraint database: unik untuk absensi (member + sesi) dan token QR.
 | AC-09 | Rekap absensi harian, mingguan, bulanan dengan filter kelas. | 10 |
 | AC-10 | Pemasukan terkonfirmasi dan pengeluaran muncul di cashflow per periode. | 10 |
 | AC-11 | Admin melihat masa aktif dan riwayat perpanjangan membership. | 8 |
+| AC-12 | Member mengirim pengajuan perpanjangan; masa aktif dan cashflow hanya berubah setelah Admin mengonfirmasi pembayaran tunai di camp. | 8 |
+| AC-13 | Admin menandai sesi LIBUR/PINDAH JADWAL dengan data pengganti dan alasan; perubahan tampil di dashboard Admin dan kalender member, dan member menerima notifikasi in-app. | 9 |
+| AC-14 | Member mengajukan Private Training; Admin dapat menyetujui atau menolak dengan alasan. | 8 |
+| AC-15 | Admin dapat membuat member baru; status tetap Pending sampai disetujui dan pembayaran dikonfirmasi. | 8 |
+| AC-16 | Role Member dan Admin dibatasi di endpoint serta halaman; Member hanya mengakses data miliknya sendiri. | 6, 8, 9 |
 
 ## 10. Keputusan Terbuka
 
@@ -176,3 +241,8 @@ Belum diputuskan. Jangan diasumsikan; tanyakan sebelum mengerjakan fase yang ber
 | Q16 | Siapa yang boleh koreksi absensi: Admin atau hanya Super Admin? | 4 |
 | Q17 | Acuan desain: ada logo, warna, atau contoh tampilan yang harus diikuti? | 1 |
 | Q18 | Tarif ditunda: kapan dan bagaimana ditetapkan? Sementara, apakah nominal transaksi diisi manual oleh Admin? | Ditunda |
+| Q19 | Private Training: apakah berbayar/masuk cashflow, ada kuota, dan bagaimana aturan pembatalannya? | 8 |
+| Q20 | Perubahan jadwal: bagaimana kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL, dan apakah peserta otomatis pindah ke sesi pengganti? | 9 |
+| Q21 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | 4, 6, 8 |
+
+Catatan: Q2, Q3, Q8 (metode perpanjangan), dan Q9 sudah dijawab pada 2026-12-17; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund.

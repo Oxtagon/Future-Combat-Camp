@@ -2,6 +2,7 @@
 
 import { Clock, X } from "lucide-react";
 import { MockQr } from "@/components/fcc/user/mock-qr";
+import { useRotatingCode } from "@/hooks/use-rotating-code";
 import {
   Sheet,
   SheetClose,
@@ -29,15 +30,19 @@ export function VisitorQrSheet({
   onOpenChange: (open: boolean) => void;
   details: VisitorQrDetails;
 }) {
+  const { code, secondsLeft, progress } = useRotatingCode(
+    "VIS-8Y4Z2L",
+    open,
+  );
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side="bottom"
+        side="center"
         showCloseButton={false}
-        className="mx-auto max-w-[480px] rounded-t-[2.5rem] border-0 bg-white px-5 pb-8 pt-4 text-[#101633] shadow-[0_-20px_60px_rgba(8,18,74,0.24)]"
+        className="max-w-[420px] rounded-[2rem] border-0 bg-white px-5 pb-6 pt-5 text-[#101633] shadow-[0_24px_70px_rgba(8,18,74,0.35)]"
       >
         <SheetHeader className="gap-0 p-0">
-          <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#c8d4e8]" />
           <div className="flex items-start justify-between gap-3">
             <div>
               <SheetTitle className="text-xl font-extrabold tracking-tight">
@@ -63,8 +68,9 @@ export function VisitorQrSheet({
 
         <div className="mt-5 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
           <MockQr
+            value={code}
             className="mx-auto max-w-[220px] rounded-2xl"
-            label={`Contoh QR absensi ${details.name || "pengunjung"}`}
+            label={`QR absensi ${details.name || "pengunjung"}`}
           />
           <div className="mt-4 text-center">
             <p className="text-base font-extrabold">
@@ -74,6 +80,18 @@ export function VisitorQrSheet({
               {details.className} · {details.category}
             </p>
             <p className="mt-1 text-xs text-[#7d88a0]">{details.phone}</p>
+            <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
+              {code}
+            </p>
+            <div className="mx-auto mt-2 h-1.5 max-w-[200px] overflow-hidden rounded-full bg-[#dbe4ff]">
+              <div
+                className="h-full rounded-full bg-[#2046e9] transition-[width] duration-1000 ease-linear"
+                style={{ width: `${Math.round(progress * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-[#6d7994]">
+              Kode unik berganti dalam {secondsLeft} detik
+            </p>
           </div>
         </div>
 
@@ -85,7 +103,8 @@ export function VisitorQrSheet({
         </div>
 
         <p className="mt-4 text-center text-xs leading-5 text-[#77839d]">
-          QR contoh untuk tampilan. Verifikasi dan masa berlaku QR menyusul.
+          QR contoh dengan kode unik yang berganti setiap 1 menit. Verifikasi
+          dan masa berlaku QR menyusul.
         </p>
       </SheetContent>
     </Sheet>

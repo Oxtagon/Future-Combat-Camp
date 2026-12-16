@@ -29,6 +29,36 @@ export type ClassOverview = {
   monthly: ClassAttendancePoint[];
 };
 
+export type ScheduleChangeType = "LIBUR" | "PINDAH JADWAL";
+
+export type ScheduleChange = {
+  id: string;
+  date: string;
+  classKey: ClassKey;
+  sessionLabel: string;
+  type: ScheduleChangeType;
+  replacementDate?: string;
+  replacementClassKey?: ClassKey;
+  replacementSessionLabel?: string;
+  reason: string;
+  createdLabel: string;
+};
+
+export const scheduleChanges: ScheduleChange[] = [
+  {
+    id: "chg-jumat-muaythai-1",
+    date: "2026-12-11",
+    classKey: "muay-thai",
+    sessionLabel: "Sesi 1",
+    type: "PINDAH JADWAL",
+    replacementDate: "2026-12-12",
+    replacementClassKey: "muay-thai",
+    replacementSessionLabel: "Sesi 1",
+    reason: "Coach ada kegiatan",
+    createdLabel: "Rabu, 9 Des 2026 · 16.15",
+  },
+];
+
 export const classOverviews: Record<ClassKey, ClassOverview> = {
   boxing: {
     classKey: "boxing",

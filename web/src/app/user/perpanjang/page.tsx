@@ -3,19 +3,29 @@
 import { useState } from "react";
 import { UserPageShell, UserTopBar, UserToast } from "@/components/fcc/user/user-shell";
 import { UserRenewalSkeleton } from "@/components/fcc/user/user-page-skeletons";
+import { PaymentMethods } from "@/components/ui/payment-methods";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
 import {
   userMember,
   userMembershipClasses,
   userMembershipPackages,
+  userPaymentMethods,
 } from "@/lib/data/user";
 import { cn } from "@/lib/utils";
 
 export default function UserRenewalPage() {
   const [selectedPackage, setSelectedPackage] = useState("3-bulan");
   const [selectedClass, setSelectedClass] = useState("muay-thai");
+  const [selectedPayment, setSelectedPayment] = useState("tunai");
+  const [requestSent, setRequestSent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
+  const packageTitle =
+    userMembershipPackages.find((option) => option.id === selectedPackage)
+      ?.title ?? selectedPackage;
+  const classNameLabel =
+    userMembershipClasses.find((option) => option.id === selectedClass)
+      ?.name ?? selectedClass;
 
   if (isLoading) {
     return (
@@ -119,22 +129,53 @@ export default function UserRenewalPage() {
           })}
         </div>
 
+        <h2 className="mt-6 text-xl font-extrabold tracking-tight">
+          Metode pembayaran
+        </h2>
+
+        <PaymentMethods
+          methods={userPaymentMethods}
+          value={selectedPayment}
+          onValueChange={setSelectedPayment}
+          aria-label="Metode pembayaran"
+          className="mt-3"
+        />
+
         <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#edf1f8] pt-5">
           <span className="text-base font-medium text-[#6d7994]">Total</span>
           <span className="text-xl font-extrabold">Rp [HARGA]</span>
         </div>
 
+        {requestSent ? (
+          <div className="mt-4 rounded-[1.4rem] border border-[#efd394] bg-[#fff5dc] p-4 text-[#6b4f12]">
+            <p className="text-sm font-extrabold">
+              Menunggu verifikasi admin
+            </p>
+            <p className="mt-1 text-[13px] leading-5">
+              Pengajuan {packageTitle} · {classNameLabel} terkirim (data
+              contoh). Bayar tunai di camp; masa aktif baru berubah setelah
+              admin mengonfirmasi pembayaran.
+            </p>
+          </div>
+        ) : null}
+
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            setRequestSent(true);
             setNotice(
-              "Pembayaran akan tersedia di tahap berikutnya setelah tarif ditetapkan.",
-            )
-          }
+              "Pengajuan perpanjangan dikirim. Bayar tunai di camp, lalu tunggu verifikasi admin.",
+            );
+          }}
           className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl bg-[#2046e9] text-base font-bold text-white shadow-[0_12px_26px_rgba(32,70,233,0.28)] transition-transform active:translate-y-px"
         >
-          Lanjut ke pembayaran
+          {requestSent ? "Ajukan ulang" : "Ajukan perpanjangan tunai"}
         </button>
+        <p className="mt-2 text-center text-[11px] leading-4 text-[#7d88a0]">
+          Periode baru memakai bulan kalender dan mulai setelah tanggal akhir
+          periode lama (Q2/Q3). Tidak ada pembayaran online atau perhitungan
+          tarif otomatis.
+        </p>
       </section>
 
       <UserToast message={notice} onClose={() => setNotice(null)} />
