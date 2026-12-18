@@ -33,14 +33,6 @@ export type VerificationItem = {
   notes?: string;
 };
 
-export const verificationTabs = [
-  { id: "registration", label: "Pendaftaran" },
-  { id: "attendance", label: "Absensi" },
-  { id: "visit", label: "Visit" },
-  { id: "renewal", label: "Perpanjangan" },
-  { id: "private-training", label: "Private Training" },
-] as const;
-
 export const verificationItems: VerificationItem[] = [
   {
     id: "reg-kevin",

@@ -79,19 +79,7 @@ export default function UserProfilePage() {
           </dl>
         </div>
 
-        <Link
-          href="/user/perpanjang"
-          className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl bg-[#2046e9] text-base font-bold text-white shadow-[0_12px_26px_rgba(32,70,233,0.28)] transition-transform active:translate-y-px">
-          Perpanjang member
-        </Link>
-
-        <Link
-          href="/user/private-training"
-          className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl border border-[#c9d7fb] bg-[#f5f7ff] text-base font-bold text-[#2046e9] transition-colors hover:bg-[#eef3ff]">
-          Ajukan Private Training
-        </Link>
-
-        <Link href="/login" className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8]">
+        <Link href="/login" className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8]">
           Keluar
         </Link>
       </section>

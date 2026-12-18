@@ -112,6 +112,8 @@ export function UserHomeSkeleton() {
 
           <Skeleton className="mt-2.5 h-1.5 w-full rounded-full bg-[#e9d7a1]" />
         </div>
+
+        <Skeleton className="mt-3 h-12 w-full rounded-[1.5rem] bg-[#e6ebf5]" />
       </section>
     </div>
   );

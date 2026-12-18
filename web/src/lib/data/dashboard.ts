@@ -1,4 +1,3 @@
-import { memberRecords } from "./member";
 import dummy from "./dummy.json";
 
 export type ClassKey = "boxing" | "muay-thai";
@@ -35,15 +34,6 @@ export type MoneyPoint = {
   expense: number;
 };
 
-export type SessionCapacity = {
-  id: string;
-  label: string;
-  time: string;
-  filled: number;
-  capacity: number;
-  classKey: ClassKey;
-};
-
 export type VerificationQueue = {
   id: string;
   label: string;
@@ -56,14 +46,6 @@ export type IncomeSource = {
   label: string;
   amount: number;
   tone: "membership-general" | "membership-student" | "visit-general" | "visit-student";
-};
-
-export type ExpiringMember = {
-  id: string;
-  name: string;
-  initials: string;
-  classKey: ClassKey;
-  endDate: string;
 };
 
 export const dashboardMeta: DashboardMeta = {
@@ -148,52 +130,17 @@ export const moneyThisMonth: MoneyPoint[] = [
   { label: "Minggu 4", income: 14_000_000, expense: 5_500_000 },
 ];
 
-export const sessionCapacity: SessionCapacity[] = [
-  {
-    id: "boxing-1",
-    label: "Boxing · Sesi 1",
-    time: "19.00–21.00",
-    filled: 18,
-    capacity: 20,
-    classKey: "boxing",
-  },
-  {
-    id: "boxing-2",
-    label: "Boxing · Sesi 2",
-    time: "21.00–23.00",
-    filled: 20,
-    capacity: 20,
-    classKey: "boxing",
-  },
-  {
-    id: "muay-thai-1",
-    label: "Muay Thai · Sesi 1",
-    time: "19.00–21.00",
-    filled: 12,
-    capacity: 20,
-    classKey: "muay-thai",
-  },
-  {
-    id: "muay-thai-2",
-    label: "Muay Thai · Sesi 2",
-    time: "21.00–23.00",
-    filled: 17,
-    capacity: 20,
-    classKey: "muay-thai",
-  },
-];
-
 export const verificationQueue: VerificationQueue[] = [
-  { id: "registration", label: "Pendaftaran menunggu", count: 5, tone: "purple" },
-  { id: "attendance-qr", label: "QR absensi menunggu", count: 3, tone: "blue" },
-  { id: "visit-unpaid", label: "Visit belum lunas", count: 2, tone: "orange" },
+  { id: "registration", label: "Verifikasi pendaftaran", count: 3, tone: "purple" },
+  { id: "renewal", label: "Verifikasi perpanjangan", count: 2, tone: "blue" },
+  { id: "private-training", label: "Verifikasi private", count: 2, tone: "orange" },
 ];
 
 export const incomeSources: IncomeSource[] = [
   {
     id: "membership-general",
     label: "Membership Umum",
-    amount: 24_000_000,
+    amount: 20_000_000,
     tone: "membership-general",
   },
   {
@@ -208,14 +155,10 @@ export const incomeSources: IncomeSource[] = [
     amount: 13_000_000,
     tone: "visit-general",
   },
+  {
+    id: "private-training",
+    label: "Private Training",
+    amount: 4_000_000,
+    tone: "visit-student",
+  },
 ];
-
-export const expiringMembers: ExpiringMember[] = memberRecords
-  .filter((member) => member.status === "Akan berakhir")
-  .map((member) => ({
-    id: member.id,
-    name: member.name,
-    initials: member.initials,
-    classKey: member.classKey,
-    endDate: member.periodEnd.replace(/\s+\d{4}$/, ""),
-  }));

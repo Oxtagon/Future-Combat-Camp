@@ -251,7 +251,6 @@ export function UserProfileSkeleton() {
           </div>
         </div>
 
-        <Skeleton className="mt-5 h-14 w-full rounded-2xl bg-[#e6ebf5]" />
         <Skeleton className="mt-3 h-14 w-full rounded-2xl bg-[#e6ebf5]" />
       </section>
     </UserSkeletonFrame>

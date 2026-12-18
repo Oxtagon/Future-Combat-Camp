@@ -327,17 +327,17 @@ export function FccClassesPage() {
         </div>
       </DashboardCard>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[0.95fr_1.05fr]">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="text-xl font-medium">Perubahan jadwal</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 Penanda LIBUR / PINDAH JADWAL yang tampil di dashboard Admin
                 dan kalender member.
               </p>
             </div>
-            <Badge tone="neutral">
+            <Badge tone="neutral" className="shrink-0">
               {scheduleChangeList.length} perubahan
             </Badge>
           </div>
@@ -356,9 +356,9 @@ export function FccClassesPage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="text-xl font-medium">
                 Tandai sesi LIBUR / Pindah Jadwal
               </h3>
@@ -763,7 +763,7 @@ export function FccClassesPage() {
           </div>
         </DashboardCard>
 
-        <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <h3 className="text-xl font-medium">Koreksi absensi</h3>
 
           <div className="mt-4 space-y-3">

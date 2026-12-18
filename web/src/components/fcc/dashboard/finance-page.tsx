@@ -238,66 +238,7 @@ export function FccFinancePage() {
         </DashboardCard>
       </div>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[0.65fr_1.35fr]">
-        <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
-          <h3 className="text-xl font-medium">Catat pengeluaran</h3>
-
-          <div className="mt-4 space-y-3">
-            <Field label="Kategori">
-              <SelectField
-                value={category}
-                onChange={(value) =>
-                  setCategory(value as (typeof expenseCategories)[number])
-                }
-                label="Kategori pengeluaran"
-              >
-                {expenseCategories.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </SelectField>
-            </Field>
-
-            <Field label="Nominal (Rp)">
-              <input
-                type="number"
-                min={1}
-                value={nominal}
-                onChange={(event) => setNominal(event.target.value)}
-                placeholder="Contoh: 1500000"
-                className={fieldClassName}
-              />
-            </Field>
-
-            <Field label="Catatan">
-              <input
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Contoh: ganti sarung tinju"
-                className={fieldClassName}
-              />
-            </Field>
-
-            <Button
-              type="button"
-              disabled={!canSaveExpense}
-              className="h-12 w-full rounded-full text-sm font-medium"
-              onClick={saveExpense}
-            >
-              Simpan pengeluaran
-            </Button>
-
-            {expenseNotice ? (
-              <Notice tone={expenseNotice.tone}>{expenseNotice.text}</Notice>
-            ) : null}
-
-            <p className="text-xs text-muted-foreground">
-              Isi nominal lebih dari nol untuk menyimpan.
-            </p>
-          </div>
-        </DashboardCard>
-
+      <div className="min-w-0">
         <DashboardCard className="min-w-0 self-start rounded-[1.75rem] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-xl font-medium">Riwayat transaksi</h3>

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Flame, QrCode, ShieldCheck, Users, X } from "lucide-react";
+import { Bell, Dumbbell, Flame, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { QrSheet } from "@/components/fcc/user/qr-sheet";
 import { UserHomeSkeleton } from "@/components/fcc/user/user-home-skeleton";
-import { UserPageShell, UserToast } from "@/components/fcc/user/user-shell";
+import { UserPageShell } from "@/components/fcc/user/user-shell";
 import { PaymentMethods, type PaymentMethod } from "@/components/ui/payment-methods";
 import {
   Sheet,
@@ -17,9 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
-import { formatDateLongId } from "@/lib/date";
 import {
-  userClassChanges,
   userMember,
   userNotifications,
   userSessions,
@@ -40,7 +38,6 @@ export default function UserHomePage() {
   const [selectedSession, setSelectedSession] = useState(0);
   const [qrOpen, setQrOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
   const session = userSessions[selectedSession];
 
@@ -120,33 +117,6 @@ export default function UserHomePage() {
       </section>
 
       <section className="relative z-10 flex flex-1 flex-col rounded-t-[2.75rem] bg-white px-8 pb-[4.5rem] pt-4 text-[#101633]">
-        {userClassChanges.length > 0 ? (
-          <div className="mb-3 space-y-2">
-            {userClassChanges.map((change) => (
-              <Link
-                key={change.id}
-                href="/user/jadwal"
-                className="block rounded-[1.25rem] border border-[#efd394] bg-[#fff5dc] p-3 text-[#6b4f12] transition-colors hover:bg-[#ffefc8]"
-              >
-                <p className="text-[11px] font-extrabold uppercase tracking-wide">
-                  {change.type} · {formatDateLongId(change.date)} ·{" "}
-                  {change.sessionLabel}
-                </p>
-                <p className="mt-1 text-[12px] font-medium leading-5">
-                  {change.type === "PINDAH JADWAL" && change.replacementDate
-                    ? `Pindah ke ${formatDateLongId(change.replacementDate)}${
-                        change.replacementSessionLabel
-                          ? ` · ${change.replacementSessionLabel}`
-                          : ""
-                      }. `
-                    : "Sesi libur. "}
-                  Alasan: {change.reason}. Lihat jadwal →
-                </p>
-              </Link>
-            ))}
-          </div>
-        ) : null}
-
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-extrabold tracking-tight">Pilih sesi hari ini</h2>
           <p className="shrink-0 pt-1 text-right text-[12px] leading-4 text-[#73809c]">{userToday.shortDate}</p>
@@ -199,6 +169,22 @@ export default function UserHomePage() {
           </div>
         </div>
 
+        <Link
+          href="/user/private-training"
+          className="mt-3 flex items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5 transition-colors hover:bg-[#e4ecff]"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
+            <Dumbbell className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-extrabold leading-5">Private Training</p>
+            <p className="text-[10px] leading-4 text-[#687591]">Pilih tanggal, waktu, dan jenis kelas</p>
+          </div>
+          <span className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)]">
+            Ajukan
+          </span>
+        </Link>
+
         <div className="mt-3 flex items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
             <Users className="size-4" />
@@ -207,16 +193,16 @@ export default function UserHomePage() {
             <p className="text-[13px] font-extrabold leading-5">Join komunitas FCC</p>
             <p className="text-[10px] leading-4 text-[#687591]">Info latihan dan event di grup member</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setNotice("Tautan komunitas belum tersedia.")}
+          <a
+            href="https://chat.whatsapp.com/FV19ASpCJUzKXXFUwM5RrA"
+            target="_blank"
+            rel="noopener noreferrer"
             className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)] transition-transform active:translate-y-px">
             Gabung
-          </button>
+          </a>
         </div>
       </section>
 
-      <UserToast message={notice} onClose={() => setNotice(null)} />
       <QrSheet open={qrOpen} onOpenChange={setQrOpen} session={session} />
 
       <Sheet open={notifOpen} onOpenChange={setNotifOpen}>

@@ -20,6 +20,7 @@ export default function UserRenewalPage() {
   const [requestSent, setRequestSent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
+  const isOnline = selectedPayment === "online";
   const packageTitle =
     userMembershipPackages.find((option) => option.id === selectedPackage)
       ?.title ?? selectedPackage;
@@ -153,8 +154,10 @@ export default function UserRenewalPage() {
             </p>
             <p className="mt-1 text-[13px] leading-5">
               Pengajuan {packageTitle} · {classNameLabel} terkirim (data
-              contoh). Bayar tunai di camp; masa aktif baru berubah setelah
-              admin mengonfirmasi pembayaran.
+              contoh).{" "}
+              {isOnline
+                ? "Pembayaran online masih tampilan contoh; masa aktif baru berubah setelah admin mengonfirmasi pembayaran."
+                : "Bayar tunai di camp; masa aktif baru berubah setelah admin mengonfirmasi pembayaran."}
             </p>
           </div>
         ) : null}
@@ -164,17 +167,23 @@ export default function UserRenewalPage() {
           onClick={() => {
             setRequestSent(true);
             setNotice(
-              "Pengajuan perpanjangan dikirim. Bayar tunai di camp, lalu tunggu verifikasi admin.",
+              isOnline
+                ? "Pengajuan perpanjangan dikirim. Pembayaran online masih tampilan contoh (tanpa payment gateway)."
+                : "Pengajuan perpanjangan dikirim. Bayar tunai di camp, lalu tunggu verifikasi admin.",
             );
           }}
           className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl bg-[#2046e9] text-base font-bold text-white shadow-[0_12px_26px_rgba(32,70,233,0.28)] transition-transform active:translate-y-px"
         >
-          {requestSent ? "Ajukan ulang" : "Ajukan perpanjangan tunai"}
+          {requestSent
+            ? "Ajukan ulang"
+            : isOnline
+              ? "Ajukan perpanjangan online"
+              : "Ajukan perpanjangan tunai"}
         </button>
         <p className="mt-2 text-center text-[11px] leading-4 text-[#7d88a0]">
           Periode baru memakai bulan kalender dan mulai setelah tanggal akhir
-          periode lama (Q2/Q3). Tidak ada pembayaran online atau perhitungan
-          tarif otomatis.
+          periode lama (Q2/Q3). Pembayaran online masih tampilan contoh; tidak
+          ada perhitungan tarif otomatis.
         </p>
       </section>
 

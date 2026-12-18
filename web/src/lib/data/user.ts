@@ -280,10 +280,10 @@ export const userMembershipClasses = [
 ];
 
 export type UserPaymentMethod = {
-  id: "tunai";
+  id: "tunai" | "online";
   label: string;
   description: string;
-  icon: "cash";
+  icon: "cash" | "card";
 };
 
 export const userPaymentMethods: UserPaymentMethod[] = [
@@ -292,6 +292,12 @@ export const userPaymentMethods: UserPaymentMethod[] = [
     label: "Tunai di camp",
     description: "Bayar di camp, diverifikasi admin",
     icon: "cash",
+  },
+  {
+    id: "online",
+    label: "Bayar online",
+    description: "Pembayaran online (contoh)",
+    icon: "card",
   },
 ];
 

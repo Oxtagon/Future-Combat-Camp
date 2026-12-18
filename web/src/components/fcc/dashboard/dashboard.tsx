@@ -24,10 +24,8 @@ import {
 import {
   attendanceMonthly,
   attendanceWeekly,
-  expiringMembers,
   incomeSources,
   kpis,
-  sessionCapacity,
   verificationQueue,
   type Kpi,
 } from "@/lib/data/dashboard";
@@ -37,12 +35,10 @@ import {
   AttendanceBarChart,
 } from "./charts";
 import {
-  AvatarInitials,
   Badge,
   classStyles,
   EmptyState,
   ErrorState,
-  ProgressBar,
   SegmentedPills,
   SkeletonCard,
   TrendChip,
@@ -98,24 +94,16 @@ export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
       <section className="flex min-h-full flex-col gap-4 p-4 pb-4 md:p-8 md:pb-8">
         <KpiGrid />
 
-        <div className="grid min-w-0 gap-3 xl:grid-cols-[1.15fr_0.85fr]">
-          <CardStateView emptyTitle="Belum ada data absensi">
-            <AttendanceCard />
-          </CardStateView>
-          <CardStateView emptyTitle="Belum ada data kapasitas sesi">
-            <CapacityCard />
-          </CardStateView>
-        </div>
+        <CardStateView emptyTitle="Belum ada data absensi">
+          <AttendanceCard />
+        </CardStateView>
 
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
           <CardStateView emptyTitle="Belum ada antrean verifikasi">
             <VerificationQueueCard />
           </CardStateView>
           <CardStateView emptyTitle="Belum ada data pemasukan">
             <IncomeSourcesCard />
-          </CardStateView>
-          <CardStateView emptyTitle="Tidak ada member yang segera berakhir">
-            <ExpiringMembersCard />
           </CardStateView>
         </div>
       </section>
@@ -155,7 +143,7 @@ function CardStateView({
 
 function KpiGrid() {
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />
@@ -317,76 +305,6 @@ function AttendanceSummary({
   );
 }
 
-function CapacityCard() {
-  const totalFilled = sessionCapacity.reduce(
-    (sum, session) => sum + session.filled,
-    0,
-  );
-  const totalCapacity = sessionCapacity.reduce(
-    (sum, session) => sum + session.capacity,
-    0,
-  );
-  const percent = Math.round((totalFilled / totalCapacity) * 100);
-
-  return (
-    <DashboardCard>
-      <DetailHeader
-        title="Kapasitas sesi hari ini"
-        subtitle="Empat sesi · maksimal 20 per sesi"
-      >
-        <DetailTag color="var(--fcc-muaythai)">{percent}% terisi</DetailTag>
-      </DetailHeader>
-
-      <div className="mt-6 flex items-end gap-3">
-        <span className="text-4xl font-bold leading-none tracking-normal">
-          {percent}%
-        </span>
-        <span className="mb-1 text-xs text-muted-foreground">
-          terisi · {totalFilled} dari {totalCapacity} tempat
-        </span>
-      </div>
-
-      <div className="mt-6 space-y-4">
-        {sessionCapacity.map((session) => {
-          const style = classStyles[session.classKey];
-          const isFull = session.filled === session.capacity;
-
-          return (
-            <div key={session.id}>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChartMarker color={style.color} />
-                  <span className="truncate font-medium">{session.label}</span>
-                  <span className="hidden shrink-0 text-muted-foreground sm:inline">
-                    {session.time}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {isFull ? <Badge tone="expense">Penuh</Badge> : null}
-                  <span
-                    className={cn(
-                      "font-medium",
-                      isFull ? "text-fcc-expense" : "text-muted-foreground",
-                    )}
-                  >
-                    {session.filled}/{session.capacity}
-                  </span>
-                </span>
-              </div>
-              <ProgressBar
-                className="mt-2"
-                value={session.filled}
-                max={session.capacity}
-                tone={session.classKey === "boxing" ? "boxing" : "muaythai"}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </DashboardCard>
-  );
-}
-
 function VerificationQueueCard() {
   const total = verificationQueue.reduce((sum, item) => sum + item.count, 0);
 
@@ -465,64 +383,6 @@ function IncomeSourcesCard() {
           );
         })}
       </div>
-    </DashboardCard>
-  );
-}
-
-function ExpiringMembersCard() {
-  return (
-    <DashboardCard>
-      <DetailHeader
-        title="Segera berakhir"
-        subtitle="14 hari ke depan · 14 member"
-      >
-        <DetailTag color="var(--fcc-ending)">14 member</DetailTag>
-      </DetailHeader>
-
-      <div className="mt-4 space-y-2">
-        {expiringMembers.map((member) => {
-          const style = classStyles[member.classKey];
-
-          return (
-            <div
-              key={member.id}
-              className="flex items-center gap-3 rounded-lg border border-border bg-foreground/5 p-3"
-            >
-              <AvatarInitials
-                initials={member.initials}
-                classKey={member.classKey}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{member.name}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <ChartMarker color={style.color} />
-                  {style.label} · berakhir {member.endDate}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                title="Tersedia di Fase 4"
-                className="h-7 shrink-0 px-2.5 text-[10px]"
-              >
-                Perpanjang
-              </Button>
-            </div>
-          );
-        })}
-      </div>
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        title="Tersedia di Fase 4"
-        className="mt-4 h-auto gap-1 px-0 text-xs font-medium text-primary hover:bg-transparent"
-      >
-        Lihat semua 14 member
-        <ArrowUpRight className="size-3" />
-      </Button>
     </DashboardCard>
   );
 }
