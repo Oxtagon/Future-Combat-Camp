@@ -24,7 +24,11 @@ import {
 import {
   attendanceMonthly,
   attendanceWeekly,
+<<<<<<< HEAD
   incomeSources,
+=======
+  expiringMembers,
+>>>>>>> e3b047b6054da48ef8458e37af9869062f414991
   kpis,
   verificationQueue,
   type Kpi,
@@ -66,20 +70,6 @@ const queueColors = {
   orange: "var(--fcc-expense)",
 } as const;
 
-const incomeColors = {
-  "membership-general": "var(--fcc-membership-general)",
-  "membership-student": "var(--fcc-membership-student)",
-  "visit-general": "var(--fcc-visit-general)",
-  "visit-student": "var(--fcc-visit-student)",
-} as const;
-
-const incomeBars = {
-  "membership-general": "bg-fcc-membership-general",
-  "membership-student": "bg-fcc-membership-student",
-  "visit-general": "bg-fcc-visit-general",
-  "visit-student": "bg-fcc-visit-student",
-} as const;
-
 export type DashboardState = "ready" | "loading" | "empty" | "error";
 
 const DashboardStateContext = createContext<DashboardState>("ready");
@@ -102,8 +92,13 @@ export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
           <CardStateView emptyTitle="Belum ada antrean verifikasi">
             <VerificationQueueCard />
           </CardStateView>
+<<<<<<< HEAD
           <CardStateView emptyTitle="Belum ada data pemasukan">
             <IncomeSourcesCard />
+=======
+          <CardStateView emptyTitle="Tidak ada member yang segera berakhir">
+            <ExpiringMembersCard />
+>>>>>>> e3b047b6054da48ef8458e37af9869062f414991
           </CardStateView>
         </div>
       </section>
@@ -143,7 +138,11 @@ function CardStateView({
 
 function KpiGrid() {
   return (
+<<<<<<< HEAD
     <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
+=======
+    <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+>>>>>>> e3b047b6054da48ef8458e37af9869062f414991
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />
@@ -161,19 +160,19 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       : formatNumber(kpi.value);
 
   return (
-    <DashboardCard className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-4">
-      <div className="flex items-start justify-between gap-2 sm:gap-3">
-        <p className="min-w-0 flex-1 truncate text-xs leading-4 sm:text-base sm:leading-6">
+    <DashboardCard className="flex flex-col gap-2.5 p-2.5 sm:gap-4 sm:p-4">
+      <div className="flex items-start justify-between gap-1.5 sm:gap-3">
+        <p className="min-w-0 flex-1 truncate text-[11px] leading-4 sm:text-base sm:leading-6">
           {kpi.label}
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <span
             className={cn(
-              "flex size-7 items-center justify-center rounded-lg sm:size-8",
+              "flex size-6 items-center justify-center rounded-lg sm:size-8",
               kpiTones[kpi.tone],
             )}
           >
-            <Icon className="size-3.5 sm:size-4" />
+            <Icon className="size-3 sm:size-4" />
           </span>
           <button
             type="button"
@@ -186,9 +185,9 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-end gap-1.5 sm:gap-2">
-          <p className="text-2xl font-bold leading-none tracking-normal sm:text-3xl">
+      <div className="space-y-1.5 sm:space-y-2">
+        <div className="flex flex-wrap items-end gap-1 sm:gap-2">
+          <p className="text-xl font-bold leading-none tracking-normal sm:text-3xl">
             {value}
           </p>
           <TrendChip value={kpi.change} trend={kpi.trend} />
@@ -346,6 +345,7 @@ function VerificationQueueCard() {
   );
 }
 
+<<<<<<< HEAD
 function IncomeSourcesCard() {
   const total = incomeSources.reduce((sum, source) => sum + source.amount, 0);
 
@@ -379,10 +379,65 @@ function IncomeSourcesCard() {
                   style={{ width: `${percent}%` }}
                 />
               </div>
+=======
+function ExpiringMembersCard() {
+  return (
+    <DashboardCard>
+      <DetailHeader
+        title="Segera berakhir"
+        subtitle="14 hari ke depan · 14 member"
+      >
+        <DetailTag color="var(--fcc-ending)">14 member</DetailTag>
+      </DetailHeader>
+
+      <div className="mt-4 space-y-2">
+        {expiringMembers.map((member) => {
+          const style = classStyles[member.classKey];
+
+          return (
+            <div
+              key={member.id}
+              className="flex items-center gap-3 rounded-lg border border-border bg-foreground/5 p-3"
+            >
+              <AvatarInitials
+                initials={member.initials}
+                classKey={member.classKey}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium">{member.name}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <ChartMarker color={style.color} />
+                  {style.label} · berakhir {member.endDate}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                title="Tersedia di Fase 4"
+                className="h-7 shrink-0 px-2.5 text-[10px]"
+              >
+                Perpanjang
+              </Button>
+>>>>>>> e3b047b6054da48ef8458e37af9869062f414991
             </div>
           );
         })}
       </div>
+<<<<<<< HEAD
+=======
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        title="Tersedia di Fase 4"
+        className="mt-4 h-auto gap-1 px-0 text-xs font-medium text-primary hover:bg-transparent"
+      >
+        Lihat semua 14 member
+        <ArrowUpRight className="size-3" />
+      </Button>
+>>>>>>> e3b047b6054da48ef8458e37af9869062f414991
     </DashboardCard>
   );
 }
