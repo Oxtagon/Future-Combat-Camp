@@ -25,9 +25,7 @@ import {
   attendanceMonthly,
   attendanceWeekly,
   expiringMembers,
-  incomeSources,
   kpis,
-  sessionCapacity,
   verificationQueue,
   type Kpi,
 } from "@/lib/data/dashboard";
@@ -42,7 +40,6 @@ import {
   classStyles,
   EmptyState,
   ErrorState,
-  ProgressBar,
   SegmentedPills,
   SkeletonCard,
   TrendChip,
@@ -70,20 +67,6 @@ const queueColors = {
   orange: "var(--fcc-expense)",
 } as const;
 
-const incomeColors = {
-  "membership-general": "var(--fcc-membership-general)",
-  "membership-student": "var(--fcc-membership-student)",
-  "visit-general": "var(--fcc-visit-general)",
-  "visit-student": "var(--fcc-visit-student)",
-} as const;
-
-const incomeBars = {
-  "membership-general": "bg-fcc-membership-general",
-  "membership-student": "bg-fcc-membership-student",
-  "visit-general": "bg-fcc-visit-general",
-  "visit-student": "bg-fcc-visit-student",
-} as const;
-
 export type DashboardState = "ready" | "loading" | "empty" | "error";
 
 const DashboardStateContext = createContext<DashboardState>("ready");
@@ -98,21 +81,13 @@ export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
       <section className="flex min-h-full flex-col gap-4 p-4 pb-4 md:p-8 md:pb-8">
         <KpiGrid />
 
-        <div className="grid min-w-0 gap-3 xl:grid-cols-[1.15fr_0.85fr]">
-          <CardStateView emptyTitle="Belum ada data absensi">
-            <AttendanceCard />
-          </CardStateView>
-          <CardStateView emptyTitle="Belum ada data kapasitas sesi">
-            <CapacityCard />
-          </CardStateView>
-        </div>
+        <CardStateView emptyTitle="Belum ada data absensi">
+          <AttendanceCard />
+        </CardStateView>
 
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
           <CardStateView emptyTitle="Belum ada antrean verifikasi">
             <VerificationQueueCard />
-          </CardStateView>
-          <CardStateView emptyTitle="Belum ada data pemasukan">
-            <IncomeSourcesCard />
           </CardStateView>
           <CardStateView emptyTitle="Tidak ada member yang segera berakhir">
             <ExpiringMembersCard />
@@ -155,7 +130,7 @@ function CardStateView({
 
 function KpiGrid() {
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />
@@ -173,19 +148,19 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       : formatNumber(kpi.value);
 
   return (
-    <DashboardCard className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-4">
-      <div className="flex items-start justify-between gap-2 sm:gap-3">
-        <p className="min-w-0 flex-1 truncate text-xs leading-4 sm:text-base sm:leading-6">
+    <DashboardCard className="flex flex-col gap-2.5 p-2.5 sm:gap-4 sm:p-4">
+      <div className="flex items-start justify-between gap-1.5 sm:gap-3">
+        <p className="min-w-0 flex-1 truncate text-[11px] leading-4 sm:text-base sm:leading-6">
           {kpi.label}
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <span
             className={cn(
-              "flex size-7 items-center justify-center rounded-lg sm:size-8",
+              "flex size-6 items-center justify-center rounded-lg sm:size-8",
               kpiTones[kpi.tone],
             )}
           >
-            <Icon className="size-3.5 sm:size-4" />
+            <Icon className="size-3 sm:size-4" />
           </span>
           <button
             type="button"
@@ -198,9 +173,9 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-end gap-1.5 sm:gap-2">
-          <p className="text-2xl font-bold leading-none tracking-normal sm:text-3xl">
+      <div className="space-y-1.5 sm:space-y-2">
+        <div className="flex flex-wrap items-end gap-1 sm:gap-2">
+          <p className="text-xl font-bold leading-none tracking-normal sm:text-3xl">
             {value}
           </p>
           <TrendChip value={kpi.change} trend={kpi.trend} />
@@ -317,76 +292,6 @@ function AttendanceSummary({
   );
 }
 
-function CapacityCard() {
-  const totalFilled = sessionCapacity.reduce(
-    (sum, session) => sum + session.filled,
-    0,
-  );
-  const totalCapacity = sessionCapacity.reduce(
-    (sum, session) => sum + session.capacity,
-    0,
-  );
-  const percent = Math.round((totalFilled / totalCapacity) * 100);
-
-  return (
-    <DashboardCard>
-      <DetailHeader
-        title="Kapasitas sesi hari ini"
-        subtitle="Empat sesi · maksimal 20 per sesi"
-      >
-        <DetailTag color="var(--fcc-muaythai)">{percent}% terisi</DetailTag>
-      </DetailHeader>
-
-      <div className="mt-6 flex items-end gap-3">
-        <span className="text-4xl font-bold leading-none tracking-normal">
-          {percent}%
-        </span>
-        <span className="mb-1 text-xs text-muted-foreground">
-          terisi · {totalFilled} dari {totalCapacity} tempat
-        </span>
-      </div>
-
-      <div className="mt-6 space-y-4">
-        {sessionCapacity.map((session) => {
-          const style = classStyles[session.classKey];
-          const isFull = session.filled === session.capacity;
-
-          return (
-            <div key={session.id}>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChartMarker color={style.color} />
-                  <span className="truncate font-medium">{session.label}</span>
-                  <span className="hidden shrink-0 text-muted-foreground sm:inline">
-                    {session.time}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {isFull ? <Badge tone="expense">Penuh</Badge> : null}
-                  <span
-                    className={cn(
-                      "font-medium",
-                      isFull ? "text-fcc-expense" : "text-muted-foreground",
-                    )}
-                  >
-                    {session.filled}/{session.capacity}
-                  </span>
-                </span>
-              </div>
-              <ProgressBar
-                className="mt-2"
-                value={session.filled}
-                max={session.capacity}
-                tone={session.classKey === "boxing" ? "boxing" : "muaythai"}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </DashboardCard>
-  );
-}
-
 function VerificationQueueCard() {
   const total = verificationQueue.reduce((sum, item) => sum + item.count, 0);
 
@@ -423,47 +328,6 @@ function VerificationQueueCard() {
             </span>
           </div>
         ))}
-      </div>
-    </DashboardCard>
-  );
-}
-
-function IncomeSourcesCard() {
-  const total = incomeSources.reduce((sum, source) => sum + source.amount, 0);
-
-  return (
-    <DashboardCard>
-      <DetailHeader
-        title="Pemasukan per sumber"
-        subtitle={`Total ${formatRupiahCompact(total)} · November 2026`}
-      />
-
-      <div className="mt-5 space-y-4">
-        {incomeSources.map((source) => {
-          const percent = (source.amount / total) * 100;
-
-          return (
-            <div key={source.id}>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChartMarker color={incomeColors[source.tone]} />
-                  <span className="truncate text-muted-foreground">
-                    {source.label}
-                  </span>
-                </span>
-                <span className="shrink-0 font-medium">
-                  {formatRupiahCompact(source.amount)}
-                </span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]">
-                <div
-                  className={cn("h-full rounded-full", incomeBars[source.tone])}
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
       </div>
     </DashboardCard>
   );

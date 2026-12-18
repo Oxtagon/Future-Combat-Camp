@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bell, Flame, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { QrSheet } from "@/components/fcc/user/qr-sheet";
 import { UserHomeSkeleton } from "@/components/fcc/user/user-home-skeleton";
 import { UserPageShell, UserToast } from "@/components/fcc/user/user-shell";
+import {
+  MiniCalendar,
+  MiniCalendarDay,
+  MiniCalendarDays,
+} from "@/components/kibo-ui/mini-calendar";
 import { PaymentMethods, type PaymentMethod } from "@/components/ui/payment-methods";
 import {
   Sheet,
@@ -17,7 +22,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
-import { formatDateLongId } from "@/lib/date";
+import { formatDateLongId, parseIsoDate } from "@/lib/date";
 import {
   userClassChanges,
   userMember,
@@ -27,7 +32,6 @@ import {
   userWeek,
   userWeekSummary,
 } from "@/lib/data/user";
-import { cn } from "@/lib/utils";
 
 const sessionOptions: PaymentMethod[] = userSessions.map((option) => ({
   id: option.id,
@@ -36,13 +40,68 @@ const sessionOptions: PaymentMethod[] = userSessions.map((option) => ({
   icon: <Flame className="size-[18px]" strokeWidth={1.8} />,
 }));
 
+const calendarToday = parseIsoDate(userToday.iso) ?? new Date(2026, 11, 9);
+const calendarMonthStart = new Date(
+  calendarToday.getFullYear(),
+  calendarToday.getMonth(),
+  1,
+);
+const calendarDaysInMonth = new Date(
+  calendarToday.getFullYear(),
+  calendarToday.getMonth() + 1,
+  0,
+).getDate();
+const calendarMonthLabel = new Intl.DateTimeFormat("id-ID", {
+  month: "long",
+  year: "numeric",
+}).format(calendarToday);
+const calendarSessionDates = userWeek
+  .filter((day) => day.hasSession)
+  .map(
+    (day) =>
+      new Date(
+        calendarToday.getFullYear(),
+        calendarToday.getMonth(),
+        Number(day.date),
+      ),
+  );
+
+function hasCalendarSession(date: Date) {
+  return calendarSessionDates.some(
+    (sessionDate) => sessionDate.getTime() === date.getTime(),
+  );
+}
+
 export default function UserHomePage() {
   const [selectedSession, setSelectedSession] = useState(0);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
+    calendarToday,
+  );
+  const calendarScrollRef = useRef<HTMLDivElement>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
   const session = userSessions[selectedSession];
+
+  useEffect(() => {
+    if (isLoading) return;
+    const container = calendarScrollRef.current;
+    if (!container) return;
+    const selected = container.querySelector<HTMLElement>(
+      '[aria-pressed="true"]',
+    );
+    if (!selected) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const selectedRect = selected.getBoundingClientRect();
+    const target =
+      container.scrollLeft +
+      selectedRect.left -
+      containerRect.left -
+      (containerRect.width - selectedRect.width) / 2;
+    container.scrollLeft = Math.max(0, target);
+  }, [isLoading]);
 
   if (isLoading) {
     return (
@@ -76,15 +135,36 @@ export default function UserHomePage() {
           </button>
         </div>
 
-        <div className="mt-5 flex justify-between px-2">
-          {userWeek.map((day) => (
-            <div key={`${day.day}-${day.date}`} className="flex w-8 flex-col items-center gap-1.5">
-              <span className={cn("text-[10px] font-semibold", day.isToday ? "text-white" : "text-white/60")}>{day.day}</span>
-              <span className={cn("flex size-9 items-center justify-center rounded-full text-base font-bold", day.isToday ? "bg-white text-[#1e43e8] shadow-[0_8px_20px_rgba(7,18,80,0.22)]" : "text-white")}>{day.date}</span>
-              <span className={cn("size-1.5 rounded-full", day.hasSession ? "bg-white" : "bg-transparent")} />
-            </div>
-          ))}
-        </div>
+        <MiniCalendar
+          value={selectedDate}
+          onValueChange={(date) => {
+            if (date) setSelectedDate(date);
+          }}
+          defaultStartDate={calendarMonthStart}
+          days={calendarDaysInMonth}
+          aria-label="Kalender bulan ini"
+          className="mt-4 w-full min-w-0 flex-col items-stretch gap-1 rounded-[1.5rem] border border-white/20 bg-white/[0.08] px-1.5 py-1.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_24px_50px_rgba(8,18,74,0.18)] backdrop-blur-sm backdrop-saturate-150"
+        >
+          <p className="px-2 pt-0.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
+            {calendarMonthLabel}
+          </p>
+          <div
+            ref={calendarScrollRef}
+            data-mini-calendar-scroll
+            className="min-w-0 w-full overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <MiniCalendarDays className="w-max min-w-full gap-0.5">
+              {(date) => (
+                <MiniCalendarDay
+                  key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
+                  date={date}
+                  today={calendarToday}
+                  hasSession={hasCalendarSession(date)}
+                />
+              )}
+            </MiniCalendarDays>
+          </div>
+        </MiniCalendar>
 
         <div className="mt-3 rounded-[1.75rem] border border-white/25 bg-white/10 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_24px_50px_rgba(8,18,74,0.18)] backdrop-blur-sm backdrop-saturate-150">
           <div className="flex items-start justify-between gap-3">
