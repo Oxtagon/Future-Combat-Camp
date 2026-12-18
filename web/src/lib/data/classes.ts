@@ -25,6 +25,7 @@ export type ClassOverview = {
   attendanceMonth: number;
   averageWeekly: number;
   sessions: ClassSession[];
+  daily: ClassAttendancePoint[];
   weekly: ClassAttendancePoint[];
   monthly: ClassAttendancePoint[];
 };
@@ -86,6 +87,15 @@ export const classOverviews: Record<ClassKey, ClassOverview> = {
         note: "Kuota 20 sudah terpakai. Kuota kembali jika QR ditolak atau kedaluwarsa.",
       },
     ],
+    daily: [
+      { label: "Kam 3", member: 9, visit: 1, total: 10 },
+      { label: "Jum 4", member: 10, visit: 1, total: 11 },
+      { label: "Sab 5", member: 11, visit: 1, total: 12 },
+      { label: "Min 6", member: 0, visit: 0, total: 0 },
+      { label: "Sen 7", member: 9, visit: 1, total: 10 },
+      { label: "Sel 8", member: 10, visit: 1, total: 11 },
+      { label: "Rab 9", member: 11, visit: 1, total: 12 },
+    ],
     weekly: [
       { label: "Minggu 1", member: 52, visit: 6, total: 58 },
       { label: "Minggu 2", member: 58, visit: 6, total: 64 },
@@ -126,6 +136,15 @@ export const classOverviews: Record<ClassKey, ClassOverview> = {
         pending: 0,
         note: "Sisa 3 tempat",
       },
+    ],
+    daily: [
+      { label: "Kam 3", member: 8, visit: 1, total: 9 },
+      { label: "Jum 4", member: 8, visit: 1, total: 9 },
+      { label: "Sab 5", member: 9, visit: 1, total: 10 },
+      { label: "Min 6", member: 0, visit: 0, total: 0 },
+      { label: "Sen 7", member: 8, visit: 1, total: 9 },
+      { label: "Sel 8", member: 9, visit: 1, total: 10 },
+      { label: "Rab 9", member: 9, visit: 1, total: 10 },
     ],
     weekly: [
       { label: "Minggu 1", member: 43, visit: 6, total: 49 },

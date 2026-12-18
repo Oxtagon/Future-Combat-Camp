@@ -24,11 +24,7 @@ import {
 import {
   attendanceMonthly,
   attendanceWeekly,
-<<<<<<< HEAD
   incomeSources,
-=======
-  expiringMembers,
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
   kpis,
   verificationQueue,
   type Kpi,
@@ -70,6 +66,20 @@ const queueColors = {
   orange: "var(--fcc-expense)",
 } as const;
 
+const incomeColors = {
+  "membership-general": "var(--fcc-membership-general)",
+  "membership-student": "var(--fcc-membership-student)",
+  "visit-general": "var(--fcc-visit-general)",
+  "visit-student": "var(--fcc-visit-student)",
+} as const;
+
+const incomeBars = {
+  "membership-general": "bg-fcc-membership-general",
+  "membership-student": "bg-fcc-membership-student",
+  "visit-general": "bg-fcc-visit-general",
+  "visit-student": "bg-fcc-visit-student",
+} as const;
+
 export type DashboardState = "ready" | "loading" | "empty" | "error";
 
 const DashboardStateContext = createContext<DashboardState>("ready");
@@ -92,13 +102,8 @@ export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
           <CardStateView emptyTitle="Belum ada antrean verifikasi">
             <VerificationQueueCard />
           </CardStateView>
-<<<<<<< HEAD
           <CardStateView emptyTitle="Belum ada data pemasukan">
             <IncomeSourcesCard />
-=======
-          <CardStateView emptyTitle="Tidak ada member yang segera berakhir">
-            <ExpiringMembersCard />
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
           </CardStateView>
         </div>
       </section>
@@ -138,11 +143,7 @@ function CardStateView({
 
 function KpiGrid() {
   return (
-<<<<<<< HEAD
-    <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
-=======
     <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
       {kpis.map((kpi) => (
         <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
           <KpiCard kpi={kpi} />
@@ -344,8 +345,6 @@ function VerificationQueueCard() {
     </DashboardCard>
   );
 }
-
-<<<<<<< HEAD
 function IncomeSourcesCard() {
   const total = incomeSources.reduce((sum, source) => sum + source.amount, 0);
 
@@ -379,65 +378,10 @@ function IncomeSourcesCard() {
                   style={{ width: `${percent}%` }}
                 />
               </div>
-=======
-function ExpiringMembersCard() {
-  return (
-    <DashboardCard>
-      <DetailHeader
-        title="Segera berakhir"
-        subtitle="14 hari ke depan · 14 member"
-      >
-        <DetailTag color="var(--fcc-ending)">14 member</DetailTag>
-      </DetailHeader>
-
-      <div className="mt-4 space-y-2">
-        {expiringMembers.map((member) => {
-          const style = classStyles[member.classKey];
-
-          return (
-            <div
-              key={member.id}
-              className="flex items-center gap-3 rounded-lg border border-border bg-foreground/5 p-3"
-            >
-              <AvatarInitials
-                initials={member.initials}
-                classKey={member.classKey}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{member.name}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <ChartMarker color={style.color} />
-                  {style.label} · berakhir {member.endDate}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                title="Tersedia di Fase 4"
-                className="h-7 shrink-0 px-2.5 text-[10px]"
-              >
-                Perpanjang
-              </Button>
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
             </div>
           );
         })}
       </div>
-<<<<<<< HEAD
-=======
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        title="Tersedia di Fase 4"
-        className="mt-4 h-auto gap-1 px-0 text-xs font-medium text-primary hover:bg-transparent"
-      >
-        Lihat semua 14 member
-        <ArrowUpRight className="size-3" />
-      </Button>
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
     </DashboardCard>
   );
 }

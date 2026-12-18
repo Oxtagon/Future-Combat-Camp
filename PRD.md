@@ -15,7 +15,7 @@ Halaman awal punya dua tombol:
 
 Payment gateway/pembayaran online, aplikasi native, payroll, inventaris, leaderboard, integrasi pintu/turnstile.
 
-**Ditunda:** tarif (harga membership dan visit, perhitungan otomatis, snapshot tarif, pengaturan tarif). Jangan menambahkan harga atau perhitungan tarif sampai ada keputusan (Q18). Untuk sementara, nominal transaksi diisi Admin saat konfirmasi pembayaran.
+**Ditetapkan 2026-12-18:** tarif membership Pelajar Rp 250.000/bulan dan Dewasa (kategori Umum) Rp 350.000/bulan; paket perpanjangan member disaring sesuai kategori dan total dihitung otomatis (durasi × tarif bulanan; Q18/QD67). **Ditunda:** tarif Visit dan Private Training (perhitungan otomatis, snapshot tarif, pengaturan tarif); nominal transaksi Visit/Private Training diisi Admin sampai ada keputusan (Q18/Q19).
 
 ## 3. Peran
 
@@ -240,9 +240,9 @@ Belum diputuskan. Jangan diasumsikan; tanyakan sebelum mengerjakan fase yang ber
 | Q15 | Kategori pengeluaran apa saja, dan bukti berupa unggah file atau cukup catatan? | 5 |
 | Q16 | Siapa yang boleh koreksi absensi: Admin atau hanya Super Admin? | 4 |
 | Q17 | Acuan desain: ada logo, warna, atau contoh tampilan yang harus diikuti? | 1 |
-| Q18 | Tarif ditunda: kapan dan bagaimana ditetapkan? Sementara, apakah nominal transaksi diisi manual oleh Admin? | Ditunda |
+| Q18 | Tarif ditunda: kapan dan bagaimana ditetapkan? Sementara, apakah nominal transaksi diisi manual oleh Admin? | 4, 8 (membership); Visit/Private Training ditunda |
 | Q19 | Private Training: apakah berbayar/masuk cashflow, ada kuota, dan bagaimana aturan pembatalannya? | 8 |
 | Q20 | Perubahan jadwal: bagaimana kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL, dan apakah peserta otomatis pindah ke sesi pengganti? | 9 |
 | Q21 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | 4, 6, 8 |
 
-Catatan: Q2, Q3, Q8 (metode perpanjangan), dan Q9 sudah dijawab pada 2026-12-17; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund.
+Catatan: Q2, Q3, Q8 (metode perpanjangan), dan Q9 sudah dijawab pada 2026-12-17; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda.

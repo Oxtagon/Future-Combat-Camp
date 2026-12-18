@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Barcode } from "lucide-react";
 import { PublicPageShell } from "@/components/fcc/user/public-shell";
 import { PublicDateField, PublicField, PublicFormPage, PublicInput, PublicSelect, PublicSubmitButton } from "@/components/fcc/user/public-form";
 import { VisitorQrSheet, type VisitorQrDetails } from "@/components/fcc/user/visitor-qr-sheet";
@@ -82,7 +83,10 @@ export default function VisitorPage() {
             </PublicSelect>
           </PublicField>
 
-          <PublicSubmitButton>QR Absensi</PublicSubmitButton>
+          <PublicSubmitButton className="gap-2">
+            <Barcode className="size-5" aria-hidden="true" />
+            Buatkan QR Absensi
+          </PublicSubmitButton>
         </form>
       </PublicFormPage>
 

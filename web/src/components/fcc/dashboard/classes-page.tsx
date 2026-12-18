@@ -25,7 +25,6 @@ import {
   Badge,
   DashboardCard,
   EmptyState,
-  ProgressBar,
   SegmentedPills,
 } from "./ui";
 import {
@@ -55,24 +54,13 @@ const classStyle = {
 
 export function FccClassesPage() {
   const [classKey, setClassKey] = useState<ClassKey>("boxing");
-  const [range, setRange] = useState<"this-month" | "all">("this-month");
-  const [sessionOverrides, setSessionOverrides] = useState<
-    Record<string, number>
-  >({});
-  const [selectedSessionId, setSelectedSessionId] = useState("boxing-1");
-  const [date, setDate] = useState(dashboardToday.iso);
-  const [capacity, setCapacity] = useState("20");
-  const [sessionNotice, setSessionNotice] = useState<{
-    tone: "success" | "error";
-    text: string;
-  } | null>(null);
-
-  const tomorrowIso = addDaysIso(dashboardToday.iso, 1);
+  const [range, setRange] = useState<"day" | "weekly" | "all">("weekly");
   const [scheduleChangeList, setScheduleChangeList] =
     useState<ScheduleChange[]>(initialScheduleChanges);
   const [changeDate, setChangeDate] = useState(dashboardToday.iso);
   const [changeSessionLabel, setChangeSessionLabel] = useState("Sesi 1");
   const [changeType, setChangeType] = useState<ScheduleChangeType>("LIBUR");
+  const tomorrowIso = addDaysIso(dashboardToday.iso, 1);
   const [replacementDate, setReplacementDate] = useState(tomorrowIso);
   const [replacementClassKey, setReplacementClassKey] =
     useState<ClassKey>("boxing");
@@ -94,9 +82,6 @@ export function FccClassesPage() {
   } | null>(null);
 
   const overview = classOverviews[classKey];
-  const selectedSession =
-    overview.sessions.find((session) => session.id === selectedSessionId) ??
-    overview.sessions[0];
   const classRecap = useMemo(
     () => recapRows.filter((row) => row.classKey === classKey),
     [classKey, recapRows],
@@ -105,11 +90,6 @@ export function FccClassesPage() {
   function changeClass(next: ClassKey) {
     const firstSession = classOverviews[next].sessions[0];
     setClassKey(next);
-    setSelectedSessionId(firstSession.id);
-    setCapacity(
-      String(sessionOverrides[firstSession.id] ?? firstSession.capacity),
-    );
-    setSessionNotice(null);
     setChangeSessionLabel(firstSession.label);
     setReplacementClassKey(next);
     setReplacementSession(firstSession.label);
@@ -118,41 +98,6 @@ export function FccClassesPage() {
     setCorrectionMemberId(firstRecap?.id ?? "");
     setCorrectionReason("");
     setCorrectionNotice(null);
-  }
-
-  function changeSession(id: string) {
-    const session = overview.sessions.find((item) => item.id === id);
-    if (!session) return;
-    setSelectedSessionId(id);
-    setCapacity(String(sessionOverrides[id] ?? session.capacity));
-    setSessionNotice(null);
-  }
-
-  function saveSession() {
-    const value = Number(capacity);
-    if (!Number.isFinite(value) || value < 1 || value > 20) {
-      setSessionNotice({
-        tone: "error",
-        text: "Kapasitas harus antara 1 dan 20.",
-      });
-      return;
-    }
-    if (value < selectedSession.filled) {
-      setSessionNotice({
-        tone: "error",
-        text: `Kapasitas tidak boleh kurang dari ${selectedSession.filled} peserta yang sudah terisi.`,
-      });
-      return;
-    }
-
-    setSessionOverrides((current) => ({
-      ...current,
-      [selectedSession.id]: value,
-    }));
-    setSessionNotice({
-      tone: "success",
-      text: `Kapasitas ${selectedSession.label} ${overview.label} disimpan (data contoh).`,
-    });
   }
 
   function saveScheduleChange() {
@@ -523,174 +468,52 @@ export function FccClassesPage() {
         </DashboardCard>
       </div>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-          <h3 className="text-xl font-medium">
-            Sesi hari ini: {overview.label}
-          </h3>
-
-          <div className="mt-4 space-y-3">
-            {overview.sessions.map((session) => {
-              const cap =
-                sessionOverrides[session.id] ?? session.capacity;
-              const isFull = session.filled >= cap;
-              const sessionChange = scheduleChangeList.find(
-                (change) =>
-                  change.date === dashboardToday.iso &&
-                  change.classKey === classKey &&
-                  change.sessionLabel === session.label,
-              );
-
-              return (
-                <div
-                  key={session.id}
-                  className="rounded-2xl bg-foreground/[0.03] p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{session.label}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {session.time}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {sessionChange ? (
-                        <ScheduleTypeBadge type={sessionChange.type} />
-                      ) : null}
-                      {session.pending > 0 ? (
-                        <Badge tone="ending">
-                          {session.pending} menunggu verifikasi
-                        </Badge>
-                      ) : null}
-                      {isFull ? <Badge tone="neutral">Penuh</Badge> : null}
-                      <span className="text-sm text-muted-foreground">
-                        {session.filled}/{cap} terisi
-                      </span>
-                    </div>
-                  </div>
-                  <ProgressBar
-                    className="mt-3"
-                    value={session.filled}
-                    max={cap}
-                    tone={classKey === "boxing" ? "boxing" : "muaythai"}
-                  />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {isFull
-                      ? "Kuota sudah terpakai. Kuota kembali jika QR ditolak atau kedaluwarsa."
-                      : `Sisa ${Math.max(0, cap - session.filled)} tempat`}
-                  </p>
-                  {sessionChange ? (
-                    <p
-                      className={cn(
-                        "mt-3 rounded-xl px-3 py-2 text-xs",
-                        sessionChange.type === "LIBUR"
-                          ? "bg-fcc-negative/10 text-fcc-negative"
-                          : "bg-fcc-ending/10 text-fcc-ending",
-                      )}
-                    >
-                      {sessionChange.type === "LIBUR"
-                        ? "Sesi ini LIBUR"
-                        : `Pindah ke ${changeReplacementLabel(sessionChange)}`}
-                      {" · "}
-                      {sessionChange.reason}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-5 border-t border-border/60 pt-4">
-            <p className="text-sm font-medium">Tambah atau ubah sesi</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <Field label="Tanggal">
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  className={fieldClassName}
-                />
-              </Field>
-              <Field label="Sesi">
-                <SelectField
-                  value={selectedSession.id}
-                  onChange={changeSession}
-                  label="Pilih sesi"
-                >
-                  {overview.sessions.map((session) => (
-                    <option key={session.id} value={session.id}>
-                      {session.label} · {session.time}
-                    </option>
-                  ))}
-                </SelectField>
-              </Field>
-              <Field label="Kapasitas">
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={capacity}
-                  onChange={(event) => setCapacity(event.target.value)}
-                  className={fieldClassName}
-                />
-              </Field>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Default 20. Tidak bisa lebih dari 20.
+      <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-xl font-medium">
+              Absensi member dan visit: {overview.label}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {range === "all"
+                ? "Juni–November 2026"
+                : range === "day"
+                  ? "7 hari terakhir"
+                  : "November 2026 · per minggu"}
             </p>
-            <Button
-              type="button"
-              className="mt-3 h-12 w-full rounded-full text-sm font-medium"
-              onClick={saveSession}
-            >
-              Simpan sesi
-            </Button>
-            {sessionNotice ? (
-              <div className="mt-3">
-                <Notice tone={sessionNotice.tone}>{sessionNotice.text}</Notice>
-              </div>
-            ) : null}
           </div>
-        </DashboardCard>
-
-        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="text-xl font-medium">
-                Absensi member dan visit: {overview.label}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {range === "this-month"
-                  ? "November 2026"
-                  : "Juni–November 2026"}
-              </p>
-            </div>
-            <SegmentedPills
-              label="Periode absensi"
-              value={range}
-              onChange={setRange}
-              options={[
-                { value: "this-month", label: "Bulan ini" },
-                { value: "all", label: "Semua bulan" },
-              ]}
-            />
-          </div>
-          <div className="mt-4">
-            <ClassAttendanceBarChart
-              data={range === "this-month" ? overview.weekly : overview.monthly}
-              color={classStyle[classKey].color}
-              name={overview.label}
-            />
-          </div>
-          <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-5">
-            <ChartLegendItem
-              color={classStyle[classKey].color}
-              label={`Member ${overview.label}`}
-            />
-            <ChartLegendItem color="var(--fcc-visit-general)" label="Visit" />
-          </div>
-        </DashboardCard>
-      </div>
+          <SegmentedPills
+            label="Periode absensi"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: "day", label: "Hari" },
+              { value: "weekly", label: "Minggu" },
+              { value: "all", label: "Semua bulan" },
+            ]}
+          />
+        </div>
+        <div className="mt-4">
+          <ClassAttendanceBarChart
+            data={
+              range === "day"
+                ? overview.daily
+                : range === "weekly"
+                  ? overview.weekly
+                  : overview.monthly
+            }
+            color={classStyle[classKey].color}
+            name={overview.label}
+          />
+        </div>
+        <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-5">
+          <ChartLegendItem
+            color={classStyle[classKey].color}
+            label={`Member ${overview.label}`}
+          />
+          <ChartLegendItem color="var(--fcc-visit-general)" label="Visit" />
+        </div>
+      </DashboardCard>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[1.25fr_0.75fr]">
         <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
@@ -849,17 +672,6 @@ function ScheduleTypeBadge({ type }: { type: ScheduleChangeType }) {
   ) : (
     <Badge tone="ending">PINDAH JADWAL</Badge>
   );
-}
-
-function changeReplacementLabel(change: ScheduleChange) {
-  if (change.type !== "PINDAH JADWAL" || !change.replacementDate) return "—";
-  const classLabel =
-    change.replacementClassKey === "boxing"
-      ? "Boxing"
-      : change.replacementClassKey === "muay-thai"
-        ? "Muay Thai"
-        : "—";
-  return `${formatDateLongId(change.replacementDate)} · ${classLabel} · ${change.replacementSessionLabel ?? "—"}`;
 }
 
 function ScheduleChangeItem({ change }: { change: ScheduleChange }) {

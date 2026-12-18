@@ -6,11 +6,14 @@ import { UserRenewalSkeleton } from "@/components/fcc/user/user-page-skeletons";
 import { PaymentMethods } from "@/components/ui/payment-methods";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
 import {
+  membershipMonthlyRates,
   userMember,
   userMembershipClasses,
   userMembershipPackages,
   userPaymentMethods,
+  type MembershipCategory,
 } from "@/lib/data/user";
+import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function UserRenewalPage() {
@@ -21,9 +24,15 @@ export default function UserRenewalPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const isLoading = useUserPageLoading();
   const isOnline = selectedPayment === "online";
-  const packageTitle =
-    userMembershipPackages.find((option) => option.id === selectedPackage)
-      ?.title ?? selectedPackage;
+  const memberCategory: MembershipCategory =
+    userMember.category === "Pelajar" ? "Pelajar" : "Umum";
+  const packages = userMembershipPackages.filter(
+    (option) => option.category === memberCategory,
+  );
+  const selectedPackageData =
+    packages.find((option) => option.id === selectedPackage) ?? packages[0];
+  const monthlyRate = membershipMonthlyRates[memberCategory];
+  const packageTitle = selectedPackageData.title;
   const classNameLabel =
     userMembershipClasses.find((option) => option.id === selectedClass)
       ?.name ?? selectedClass;
@@ -61,9 +70,12 @@ export default function UserRenewalPage() {
 
       <section className="relative z-10 flex-1 rounded-t-[2.75rem] bg-white px-5 pb-28 pt-6 text-[#101633]">
         <h2 className="text-xl font-extrabold tracking-tight">Pilih paket</h2>
+        <p className="mt-1 text-sm font-medium text-[#6f7c95]">
+          Kategori {memberCategory} · {formatRupiah(monthlyRate)}/bulan
+        </p>
 
         <div className="mt-4 space-y-3">
-          {userMembershipPackages.map((option) => {
+          {packages.map((option) => {
             const active = selectedPackage === option.id;
 
             return (
@@ -88,7 +100,7 @@ export default function UserRenewalPage() {
                   </span>
                 </span>
                 <span className="shrink-0 text-base font-extrabold">
-                  {option.price}
+                  {formatRupiah(option.price)}
                 </span>
               </button>
             );
@@ -144,7 +156,9 @@ export default function UserRenewalPage() {
 
         <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#edf1f8] pt-5">
           <span className="text-base font-medium text-[#6d7994]">Total</span>
-          <span className="text-xl font-extrabold">Rp [HARGA]</span>
+          <span className="text-xl font-extrabold">
+            {formatRupiah(selectedPackageData.price)}
+          </span>
         </div>
 
         {requestSent ? (
@@ -182,8 +196,8 @@ export default function UserRenewalPage() {
         </button>
         <p className="mt-2 text-center text-[11px] leading-4 text-[#7d88a0]">
           Periode baru memakai bulan kalender dan mulai setelah tanggal akhir
-          periode lama (Q2/Q3). Pembayaran online masih tampilan contoh; tidak
-          ada perhitungan tarif otomatis.
+          periode lama (Q2/Q3). Total dihitung otomatis dari tarif kategori;
+          pembayaran online masih tampilan contoh.
         </p>
       </section>
 

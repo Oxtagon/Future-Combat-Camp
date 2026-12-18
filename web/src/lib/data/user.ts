@@ -238,33 +238,53 @@ export const userCurricula: Record<"boxing" | "muay-thai", Curriculum> = {
   },
 };
 
+export type MembershipCategory = "Pelajar" | "Umum";
+
+// Pelajar Rp 250.000/bulan; Umum (Dewasa) Rp 350.000/bulan (Q18).
+export const membershipMonthlyRates: Record<MembershipCategory, number> = {
+  Pelajar: 250_000,
+  Umum: 350_000,
+};
+
 export type MembershipPackage = {
   id: string;
   title: string;
   detail: string;
-  price: string;
+  months: number;
+  category: MembershipCategory;
+  price: number;
 };
 
-export const userMembershipPackages: MembershipPackage[] = [
+const membershipDurations = [
   {
     id: "1-bulan",
     title: "1 Bulan",
     detail: "12 pertemuan · mulai 1 Jan 2027",
-    price: "Rp [HARGA]",
+    months: 1,
   },
   {
     id: "3-bulan",
     title: "3 Bulan",
     detail: "36 pertemuan · mulai 1 Jan 2027",
-    price: "Rp [HARGA]",
+    months: 3,
   },
   {
     id: "6-bulan",
     title: "6 Bulan",
     detail: "72 pertemuan · mulai 1 Jan 2027",
-    price: "Rp [HARGA]",
+    months: 6,
   },
 ];
+
+export const userMembershipPackages: MembershipPackage[] = (
+  Object.entries(membershipMonthlyRates) as [MembershipCategory, number][]
+).flatMap(([category, monthlyRate]) =>
+  membershipDurations.map((option) => ({
+    ...option,
+    category,
+    price: monthlyRate * option.months,
+  })),
+);
 
 export const userMembershipClasses = [
   {

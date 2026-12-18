@@ -6,16 +6,12 @@ import Link from "next/link";
 import { Bell, Dumbbell, Flame, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { QrSheet } from "@/components/fcc/user/qr-sheet";
 import { UserHomeSkeleton } from "@/components/fcc/user/user-home-skeleton";
-<<<<<<< HEAD
 import { UserPageShell } from "@/components/fcc/user/user-shell";
-=======
-import { UserPageShell, UserToast } from "@/components/fcc/user/user-shell";
 import {
   MiniCalendar,
   MiniCalendarDay,
   MiniCalendarDays,
 } from "@/components/kibo-ui/mini-calendar";
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
 import { PaymentMethods, type PaymentMethod } from "@/components/ui/payment-methods";
 import {
   Sheet,
@@ -26,10 +22,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
-<<<<<<< HEAD
-=======
-import { formatDateLongId, parseIsoDate } from "@/lib/date";
->>>>>>> e3b047b6054da48ef8458e37af9869062f414991
+import { parseIsoDate } from "@/lib/date";
 import {
   userMember,
   userNotifications,
