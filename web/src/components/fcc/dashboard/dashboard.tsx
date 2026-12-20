@@ -21,6 +21,7 @@ import {
   DetailHeader,
   DetailTag,
 } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared";
+import { CountUp } from "@/components/unlumen-ui/count-up";
 import {
   attendanceMonthly,
   attendanceWeekly,
@@ -29,11 +30,12 @@ import {
   verificationQueue,
   type Kpi,
 } from "@/lib/data/dashboard";
-import { formatNumber, formatRupiahCompact } from "@/lib/format";
+import { formatRupiahCompactRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   AttendanceBarChart,
 } from "./charts";
+import { AnimatedTextNumbers } from "./animated-text-numbers";
 import {
   Badge,
   classStyles,
@@ -155,10 +157,6 @@ function KpiGrid() {
 
 function KpiCard({ kpi }: { kpi: Kpi }) {
   const Icon = kpiIcons[kpi.icon];
-  const value =
-    kpi.valueKind === "currency"
-      ? formatRupiahCompact(kpi.value)
-      : formatNumber(kpi.value);
 
   return (
     <DashboardCard className="flex flex-col gap-2.5 p-2.5 sm:gap-4 sm:p-4">
@@ -188,13 +186,21 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
 
       <div className="space-y-1.5 sm:space-y-2">
         <div className="flex flex-wrap items-end gap-1 sm:gap-2">
-          <p className="text-xl font-bold leading-none tracking-normal sm:text-3xl">
-            {value}
+          <p className="text-xl font-bold leading-none tracking-normal tabular-nums sm:text-3xl">
+            <CountUp
+              to={kpi.value}
+              separator="."
+              formatter={
+                kpi.valueKind === "currency"
+                  ? formatRupiahCompactRounded
+                  : undefined
+              }
+            />
           </p>
           <TrendChip value={kpi.change} trend={kpi.trend} />
         </div>
         <p className="text-[10px] leading-tight text-muted-foreground sm:text-xs">
-          {kpi.detail}
+          <AnimatedTextNumbers text={kpi.detail} />
         </p>
       </div>
     </DashboardCard>
@@ -292,14 +298,14 @@ function AttendanceSummary({
         {style.label}
       </div>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-xl font-semibold tracking-normal">
-          {formatNumber(total)}
+        <span className="text-xl font-semibold tracking-normal tabular-nums">
+          <CountUp to={total} separator="." />
         </span>
         <span className="text-[11px] text-muted-foreground">total</span>
       </div>
       <p className="mt-0.5 text-[11px] text-muted-foreground">
-        Rata-rata {formatNumber(average)} / {unit} · termasuk{" "}
-        {formatNumber(visit)} visit
+        Rata-rata <CountUp to={average} separator="." /> / {unit} · termasuk{" "}
+        <CountUp to={visit} separator="." /> visit
       </p>
     </div>
   );
@@ -314,7 +320,9 @@ function VerificationQueueCard() {
         title="Antrean verifikasi"
         subtitle="Menunggu tindakan Admin"
       >
-        <DetailTag color="var(--fcc-ending)">{total} menunggu</DetailTag>
+        <DetailTag color="var(--fcc-ending)">
+          <CountUp to={total} separator="." /> menunggu
+        </DetailTag>
       </DetailHeader>
 
       <div className="mt-4 space-y-2">
@@ -328,7 +336,9 @@ function VerificationQueueCard() {
               <span className="truncate">{item.label}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
-              <Badge tone="neutral">{item.count}</Badge>
+              <Badge tone="neutral">
+                <CountUp to={item.count} separator="." />
+              </Badge>
               <Button
                 type="button"
                 variant="secondary"
@@ -352,7 +362,15 @@ function IncomeSourcesCard() {
     <DashboardCard>
       <DetailHeader
         title="Pemasukan per sumber"
-        subtitle={`Total ${formatRupiahCompact(total)} · November 2026`}
+        subtitle={
+          <>
+            Total{" "}
+            <span className="tabular-nums">
+              <CountUp to={total} formatter={formatRupiahCompactRounded} />
+            </span>{" "}
+            · November 2026
+          </>
+        }
       />
 
       <div className="mt-5 space-y-4">
@@ -368,8 +386,11 @@ function IncomeSourcesCard() {
                     {source.label}
                   </span>
                 </span>
-                <span className="shrink-0 font-medium">
-                  {formatRupiahCompact(source.amount)}
+                <span className="shrink-0 font-medium tabular-nums">
+                  <CountUp
+                    to={source.amount}
+                    formatter={formatRupiahCompactRounded}
+                  />
                 </span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]">

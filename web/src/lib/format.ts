@@ -34,6 +34,10 @@ export function formatRupiahCompact(value: number) {
   return `Rp ${formatNumber(value)}`;
 }
 
+export function formatRupiahCompactRounded(value: number) {
+  return formatRupiahCompact(Math.round(value));
+}
+
 export function formatSignedPercent(value: number, trend: "up" | "down") {
   return `${trend === "up" ? "+" : "-"}${value}%`;
 }

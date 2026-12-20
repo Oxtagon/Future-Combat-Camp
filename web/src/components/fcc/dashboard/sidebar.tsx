@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   CalendarDays,
@@ -38,6 +38,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { logoutAdmin } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 
 type SidebarItem = {
@@ -158,6 +159,8 @@ function SidebarBrand() {
 }
 
 function SidebarAccount() {
+  const router = useRouter();
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -188,7 +191,15 @@ function SidebarAccount() {
           Pengaturan
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" disabled>
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => {
+            void logoutAdmin().finally(() => {
+              router.replace("/login/member");
+              router.refresh();
+            });
+          }}
+        >
           Keluar
         </DropdownMenuItem>
       </DropdownMenuContent>

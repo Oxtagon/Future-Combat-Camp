@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ArrowRight, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { logoutAdmin } from "@/lib/auth/client";
 import { adminProfile } from "@/lib/data/admin";
 import { AvatarInitials, Badge, DashboardCard } from "./ui";
 import { PageBottomSpace, PageHeader } from "./page-ui";
@@ -11,6 +16,9 @@ const profileRows = [
 ];
 
 export function FccAdminPage() {
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
       <PageHeader
@@ -70,17 +78,24 @@ export function FccAdminPage() {
           <Button
             type="button"
             variant="outline"
-            disabled
-            title="Keluar (aktif setelah login dibuat di Fase 6)"
+            disabled={loggingOut}
             className="h-12 rounded-full border-border bg-card px-5 text-sm font-medium"
+            onClick={() => {
+              setLoggingOut(true);
+              void logoutAdmin().finally(() => {
+                router.replace("/login/member");
+                router.refresh();
+              });
+            }}
           >
             <LogOut className="size-4" />
-            Keluar
+            {loggingOut ? "Keluar..." : "Keluar"}
           </Button>
         </div>
 
         <p className="mt-4 text-xs text-muted-foreground">
-          Login, sesi, dan tombol keluar aktif dibuat pada Fase 6.
+          Sesi login Admin aktif lewat environment. Data profil masih contoh
+          sampai integrasi database Fase 6.
         </p>
       </DashboardCard>
 

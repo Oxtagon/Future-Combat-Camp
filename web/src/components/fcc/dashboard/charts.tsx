@@ -1,8 +1,7 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { DashboardChartTooltip } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared";
-import type { ClassAttendancePoint } from "@/lib/data/classes";
 import type { AttendancePoint, MoneyPoint } from "@/lib/data/dashboard";
 import { formatNumber, formatRupiahCompact } from "@/lib/format";
 
@@ -338,84 +337,6 @@ export function MoneyLineChart({
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-export function ClassAttendanceBarChart({
-  data,
-  color,
-  name,
-}: {
-  data: readonly ClassAttendancePoint[];
-  color: string;
-  name: string;
-}) {
-  return (
-    <div
-      className="h-64 w-full"
-      role="img"
-      aria-label={`Grafik absensi member dan visit ${name}`}
-    >
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={[...data]}
-          barCategoryGap="32%"
-          barGap={4}
-          margin={{ top: 28, right: 8, bottom: 0, left: -20 }}
-        >
-          <XAxis
-            axisLine={false}
-            dataKey="label"
-            dy={8}
-            tick={axisTick}
-            tickLine={false}
-          />
-          <YAxis hide domain={[0, "auto"]} />
-          <RechartsTooltip
-            cursor={{ fill: "var(--muted)", fillOpacity: 0.5 }}
-            content={
-              <DashboardChartTooltip
-                colors={{ member: color, visit: visitColor }}
-                names={{ member: `Member ${name}`, visit: "Visit" }}
-                valueFormatter={(value) => formatNumber(Number(value))}
-              />
-            }
-          />
-          <Bar
-            dataKey="member"
-            fill={color}
-            isAnimationActive={false}
-            maxBarSize={40}
-            radius={[10, 10, 0, 0]}
-          >
-            <LabelList
-              dataKey="member"
-              fill="var(--foreground)"
-              fontSize={14}
-              fontWeight={500}
-              offset={10}
-              position="top"
-            />
-          </Bar>
-          <Bar
-            dataKey="visit"
-            fill={visitColor}
-            isAnimationActive={false}
-            maxBarSize={40}
-            radius={[10, 10, 0, 0]}
-          >
-            <LabelList
-              dataKey="visit"
-              fill="var(--foreground)"
-              fontSize={14}
-              fontWeight={500}
-              offset={10}
-              position="top"
-            />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
   DetailTag,
 } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared";
 import { cn } from "@/lib/utils";
-import { formatSignedPercent } from "@/lib/format";
+import { CountUp } from "@/components/unlumen-ui/count-up";
 
 export { ChartMarker, DashboardCard, DetailHeader, DetailTag };
 
@@ -91,7 +91,10 @@ export function TrendChip({
       )}
     >
       <Icon className="size-3" />
-      {formatSignedPercent(value, trend)}
+      <span className="tabular-nums">
+        {isUp ? "+" : "-"}
+        <CountUp to={Math.abs(value)} />%
+      </span>
     </span>
   );
 }

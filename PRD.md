@@ -245,4 +245,4 @@ Belum diputuskan. Jangan diasumsikan; tanyakan sebelum mengerjakan fase yang ber
 | Q20 | Perubahan jadwal: bagaimana kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL, dan apakah peserta otomatis pindah ke sesi pengganti? | 9 |
 | Q21 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | 4, 6, 8 |
 
-Catatan: Q2, Q3, Q8 (metode perpanjangan), dan Q9 sudah dijawab pada 2026-12-17; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda.
+Catatan: Q2, Q3, Q8 (metode perpanjangan), Q9, dan Q13 sudah dijawab pada 2026-12-17/2026-12-20; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda. Q13 dijawab 2026-12-20: login Admin memakai email atau username.

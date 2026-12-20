@@ -1,9 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown, Download, Search } from "lucide-react";
+import { ChevronDown, Download, Search, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ChartMarker } from "./ui";
 
@@ -16,7 +23,7 @@ export function PageHeader({
   action,
 }: {
   title: string;
-  subtitle: string;
+  subtitle: ReactNode;
   action?: ReactNode;
 }) {
   return (
@@ -64,7 +71,7 @@ export function FilterPill({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
+        "inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
         active
           ? "bg-primary text-primary-foreground"
           : "bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground",
@@ -110,30 +117,97 @@ export function SearchField({
   );
 }
 
+export type SelectOption = {
+  value: string;
+  label: ReactNode;
+  disabled?: boolean;
+};
+
 export function SelectField({
   value,
   onChange,
   label,
-  children,
+  options,
+  placeholder,
+  leadingIcon: LeadingIcon,
+  iconOnlyWhenEmpty = false,
+  emptyValue,
+  disabled = false,
   className,
+  triggerClassName,
+  contentClassName,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
-  children: ReactNode;
+  options: SelectOption[];
+  placeholder?: ReactNode;
+  leadingIcon?: LucideIcon;
+  iconOnlyWhenEmpty?: boolean;
+  emptyValue?: string;
+  disabled?: boolean;
   className?: string;
+  triggerClassName?: string;
+  contentClassName?: string;
 }) {
+  const isUnselected = emptyValue !== undefined ? value === emptyValue : !value;
+  const selected = options.find((option) => option.value === value);
+  const iconOnly = Boolean(iconOnlyWhenEmpty && isUnselected);
+  const selectedLabel = selected?.label ?? placeholder ?? "";
+
   return (
-    <div className={cn("relative", className)}>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(fieldClassName, "appearance-none pr-10")}
-      >
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className={cn("relative min-w-0", className)}>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          type="button"
+          aria-label={label}
+          disabled={disabled}
+          className={cn(
+            "group relative flex h-12 w-full items-center gap-2 rounded-2xl border-0 bg-foreground/[0.04] px-4 text-left text-sm text-foreground outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-60",
+            iconOnly ? "w-12 justify-center px-0" : LeadingIcon ? "pl-10 pr-11" : "pr-11",
+            triggerClassName,
+          )}
+        >
+          {LeadingIcon ? (
+            <LeadingIcon
+              className={cn(
+                "pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground",
+                iconOnly ? "left-1/2 -translate-x-1/2" : "left-3.5",
+              )}
+            />
+          ) : null}
+          {iconOnly ? null : (
+            <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>
+              {selectedLabel}
+            </span>
+          )}
+          {iconOnly ? null : (
+            <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          sideOffset={8}
+          className={cn(iconOnly && "w-auto min-w-48", contentClassName)}
+        >
+          <DropdownMenuRadioGroup
+            value={value}
+            onValueChange={(nextValue) => onChange(String(nextValue))}
+          >
+            {options.map((option) => (
+              <DropdownMenuRadioItem
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                closeOnClick
+                className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-medium"
+              >
+                {option.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

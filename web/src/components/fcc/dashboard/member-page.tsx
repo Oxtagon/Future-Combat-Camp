@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Filter, History, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Filter, History, Info, Plus, X } from "lucide-react";
 import gsap from "gsap";
-import { AnimatedDropdown } from "@/components/ui/animated-dropdown";
 import { Button } from "@/components/ui/button";
+import { CountUp } from "@/components/unlumen-ui/count-up";
 import {
   Sheet,
   SheetClose,
@@ -34,6 +34,7 @@ import {
   DashboardCard,
   type BadgeTone,
 } from "./ui";
+import { AnimatedTextNumbers } from "./animated-text-numbers";
 import {
   ExportButton,
   Field,
@@ -100,6 +101,7 @@ export function FccMemberPage() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(memberRecords[0].id);
   const [notice, setNotice] = useState<MemberNotice>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addForm, setAddForm] = useState<AddMemberForm>(emptyAddForm);
   const [addError, setAddError] = useState<string | null>(null);
@@ -160,29 +162,6 @@ export function FccMemberPage() {
     return () => ctx.revert();
   }, []);
 
-  useEffect(() => {
-    if (!selectedId) return;
-    const detail = rootRef.current?.querySelector("[data-member-detail]");
-    if (
-      !detail ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    gsap.fromTo(
-      detail,
-      { y: 10, autoAlpha: 0.4 },
-      {
-        y: 0,
-        autoAlpha: 1,
-        duration: 0.3,
-        ease: "power2.out",
-        clearProps: "transform,opacity,visibility",
-      },
-    );
-  }, [selectedId]);
-
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
 
@@ -199,9 +178,17 @@ export function FccMemberPage() {
     members.find((member) => member.id === selectedId) ??
     members[0];
 
-  function selectMember(id: string) {
-    setSelectedId(id);
-    setNotice(null);
+  function openMemberDetail(member: MemberRecord) {
+    setSelectedId(member.id);
+    setNotice(
+      member.status !== "Aktif" && member.status !== "Pending"
+        ? {
+            tone: "info",
+            text: "Pilih Perpanjang membership untuk mengisi paket dan nominal pembayaran.",
+          }
+        : null,
+    );
+    setDetailOpen(true);
   }
 
   function openAddMember() {
@@ -266,10 +253,12 @@ export function FccMemberPage() {
       tone: "success",
       text: `${name} ditambahkan dengan status Pending. Membership aktif setelah disetujui dan pembayaran dikonfirmasi.`,
     });
+    setDetailOpen(true);
   }
 
   function openRenew() {
     if (!selected || selected.status === "Pending") return;
+    setDetailOpen(false);
     setRenewPackage("3");
     setRenewNominal("");
     setRenewError(null);
@@ -326,6 +315,7 @@ export function FccMemberPage() {
       tone: "success",
       text: `Pembayaran Rp ${nominal.toLocaleString("id-ID")} dikonfirmasi. Masa aktif baru ${startLabel} – ${endLabel}.`,
     });
+    setDetailOpen(true);
   }
 
   return (
@@ -333,7 +323,19 @@ export function FccMemberPage() {
       <div data-member-animate>
         <PageHeader
           title="Member"
-          subtitle={`${memberSummary.active} aktif · ${memberSummary.expiring} akan berakhir · ${memberSummary.inactive} tidak aktif · ${memberSummary.pending + addedPendingCount} pendaftaran menunggu · data contoh`}
+          subtitle={
+            <>
+              <CountUp to={memberSummary.active} separator="." /> aktif ·{" "}
+              <CountUp to={memberSummary.expiring} separator="." /> akan berakhir
+              · <CountUp to={memberSummary.inactive} separator="." /> tidak aktif
+              ·{" "}
+              <CountUp
+                to={memberSummary.pending + addedPendingCount}
+                separator="."
+              />{" "}
+              pendaftaran menunggu · data contoh
+            </>
+          }
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -350,9 +352,8 @@ export function FccMemberPage() {
         />
       </div>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[1.65fr_0.85fr]">
-        <div data-member-animate className="min-w-0">
-          <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+      <div data-member-animate className="min-w-0">
+        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <SearchField
               value={query}
@@ -361,26 +362,26 @@ export function FccMemberPage() {
               label="Cari nama member"
             />
             <div className={cn("shrink-0", classFilter !== "all" && "lg:w-52")}>
-              <AnimatedDropdown
-                id="member-class-filter"
+              <SelectField
                 value={classFilter}
+                onChange={(value) => setClassFilter(value as ClassFilter)}
+                label="Filter kelas"
                 options={classFilters.map((filter) => ({
                   value: filter.id,
                   label: filter.label,
                 }))}
                 placeholder="Filter kelas"
-                onChange={(value) => setClassFilter(value as ClassFilter)}
                 leadingIcon={Filter}
                 emptyValue="all"
                 iconOnlyWhenEmpty
-                ariaLabel="Filter kelas"
                 triggerClassName="h-12 border border-border bg-card text-sm font-medium text-foreground hover:bg-accent"
               />
             </div>
           </div>
 
           {filtered.length > 0 ? (
-            <div className="mt-4 overflow-x-auto">
+            <>
+            <div className="mt-4 hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border/60 text-xs text-muted-foreground">
@@ -405,7 +406,7 @@ export function FccMemberPage() {
                       <td className="py-2.5 pr-3">
                         <button
                           type="button"
-                          onClick={() => selectMember(member.id)}
+                          onClick={() => openMemberDetail(member)}
                           className="flex items-center gap-3 text-left"
                         >
                           <AvatarInitials
@@ -438,18 +439,7 @@ export function FccMemberPage() {
                           type="button"
                           variant="outline"
                           className="h-8 rounded-full border-0 bg-foreground/[0.04] px-4 text-xs font-medium"
-                          onClick={() => {
-                            selectMember(member.id);
-                            if (
-                              member.status !== "Aktif" &&
-                              member.status !== "Pending"
-                            ) {
-                              setNotice({
-                                tone: "info",
-                                text: "Pilih Perpanjang membership di panel detail untuk mengisi paket dan nominal pembayaran.",
-                              });
-                            }
-                          }}
+                          onClick={() => openMemberDetail(member)}
                         >
                           {member.status === "Aktif" ||
                           member.status === "Pending"
@@ -462,6 +452,63 @@ export function FccMemberPage() {
                 </tbody>
               </table>
             </div>
+
+            <ul className="mt-4 grid gap-2.5 lg:hidden">
+              {filtered.map((member) => (
+                <li
+                  key={member.id}
+                  data-member-row
+                  className={cn(
+                    "min-w-0 rounded-2xl border border-border/60 bg-white p-4",
+                    selected.id === member.id && "border-primary/30 bg-foreground/[0.02]",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openMemberDetail(member)}
+                      className="flex min-w-0 items-center gap-3 text-left"
+                    >
+                      <AvatarInitials
+                        initials={member.initials}
+                        classKey={member.classKey}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium hover:underline">
+                          {member.name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                          {member.category} ·{" "}
+                          {member.classKey === "boxing" ? "Boxing" : "Muay Thai"}
+                        </span>
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Lihat detail ${member.name}`}
+                      title="Lihat detail member"
+                      onClick={() => openMemberDetail(member)}
+                      className="size-11 shrink-0 rounded-full border-0 bg-foreground/[0.04] hover:bg-foreground/[0.07]"
+                    >
+                      <Info className="size-4" />
+                    </Button>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                    <p className="min-w-0 truncate text-xs text-muted-foreground">
+                      {member.status === "Pending"
+                        ? "Menunggu persetujuan"
+                        : `${member.periodStart} – ${member.periodEnd}`}
+                    </p>
+                    <Badge tone={statusTone[member.status]} className="shrink-0">
+                      {member.status}
+                    </Badge>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            </>
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
               Tidak ada member yang cocok dengan filter ini.
@@ -469,22 +516,38 @@ export function FccMemberPage() {
           )}
 
           <p className="mt-4 text-xs text-muted-foreground">
-            Menampilkan {filtered.length} dari {memberSummary.total + addedCount}{" "}
+            Menampilkan <CountUp to={filtered.length} separator="." /> dari{" "}
+            <CountUp
+              to={memberSummary.total + addedCount}
+              separator="."
+            />{" "}
             (data contoh)
           </p>
           </DashboardCard>
-        </div>
-
-        <div data-member-detail className="min-w-0 self-start">
-          <MemberDetail
-            member={selected}
-            notice={notice}
-            onRenew={openRenew}
-          />
-        </div>
       </div>
 
       <PageBottomSpace />
+
+      <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
+        <SheetContent
+          side="bottom"
+          className="mx-auto max-h-[calc(100svh-2rem)] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-t-[2rem] border-0 bg-white px-5 pb-8 pt-5"
+        >
+          <SheetHeader className="gap-0 p-0 pr-10">
+            <SheetTitle className="text-xl font-medium">Detail member</SheetTitle>
+            <SheetDescription className="mt-1 text-sm text-muted-foreground">
+              Data member dan membership · data contoh
+            </SheetDescription>
+          </SheetHeader>
+          {selected ? (
+            <MemberDetail
+              member={selected}
+              notice={notice}
+              onRenew={openRenew}
+            />
+          ) : null}
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={addOpen} onOpenChange={setAddOpen}>
         <SheetContent
@@ -570,11 +633,12 @@ export function FccMemberPage() {
                   setAddForm((form) => ({ ...form, gender: value }))
                 }
                 label="Pilih jenis kelamin"
-              >
-                <option value="">Pilih jenis kelamin</option>
-                <option value="Laki-laki">Laki-laki</option>
-                <option value="Perempuan">Perempuan</option>
-              </SelectField>
+                options={[
+                  { value: "", label: "Pilih jenis kelamin" },
+                  { value: "Laki-laki", label: "Laki-laki" },
+                  { value: "Perempuan", label: "Perempuan" },
+                ]}
+              />
             </Field>
             <Field label="Kategori">
               <SelectField
@@ -586,10 +650,11 @@ export function FccMemberPage() {
                   }))
                 }
                 label="Pilih kategori"
-              >
-                <option value="Umum">Umum</option>
-                <option value="Pelajar">Pelajar</option>
-              </SelectField>
+                options={[
+                  { value: "Umum", label: "Umum" },
+                  { value: "Pelajar", label: "Pelajar" },
+                ]}
+              />
             </Field>
             <Field label="Kelas">
               <SelectField
@@ -601,10 +666,11 @@ export function FccMemberPage() {
                   }))
                 }
                 label="Pilih kelas"
-              >
-                <option value="boxing">Boxing</option>
-                <option value="muay-thai">Muay Thai</option>
-              </SelectField>
+                options={[
+                  { value: "boxing", label: "Boxing" },
+                  { value: "muay-thai", label: "Muay Thai" },
+                ]}
+              />
             </Field>
             <Field label="Paket membership">
               <SelectField
@@ -613,13 +679,8 @@ export function FccMemberPage() {
                   setAddForm((form) => ({ ...form, packageMonths: value }))
                 }
                 label="Pilih paket membership"
-              >
-                {packageOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </SelectField>
+                options={packageOptions}
+              />
             </Field>
           </div>
 
@@ -649,7 +710,13 @@ export function FccMemberPage() {
         </SheetContent>
       </Sheet>
 
-      <Sheet open={renewOpen} onOpenChange={setRenewOpen}>
+      <Sheet
+        open={renewOpen}
+        onOpenChange={(open) => {
+          setRenewOpen(open);
+          if (!open) setDetailOpen(true);
+        }}
+      >
         <SheetContent
           side="center"
           showCloseButton={false}
@@ -686,13 +753,8 @@ export function FccMemberPage() {
                 value={renewPackage}
                 onChange={setRenewPackage}
                 label="Pilih paket perpanjangan"
-              >
-                {packageOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </SelectField>
+                options={packageOptions}
+              />
             </Field>
             <Field label="Nominal diterima (Rp)">
               <input
@@ -714,7 +776,10 @@ export function FccMemberPage() {
                 type="button"
                 variant="outline"
                 className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium"
-                onClick={() => setRenewOpen(false)}
+                onClick={() => {
+                  setRenewOpen(false);
+                  setDetailOpen(true);
+                }}
               >
                 Batal
               </Button>
@@ -745,7 +810,7 @@ function MemberDetail({
   const isPending = member.status === "Pending";
 
   return (
-    <DashboardCard className="min-w-0 self-start rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
+    <div className="min-w-0">
       <div className="flex items-start gap-4">
         <AvatarInitials
           initials={member.initials}
@@ -776,7 +841,10 @@ function MemberDetail({
           <DetailRow label="Jenis kelamin" value={member.gender} />
         ) : null}
         {member.packageLabel ? (
-          <DetailRow label="Paket" value={member.packageLabel} />
+          <DetailRow
+            label="Paket"
+            value={<AnimatedTextNumbers text={member.packageLabel} />}
+          />
         ) : null}
         <DetailRow
           label="Masa aktif"
@@ -787,7 +855,14 @@ function MemberDetail({
           }
         />
         {member.daysLeft !== undefined ? (
-          <DetailRow label="Sisa" value={`${member.daysLeft} hari`} />
+          <DetailRow
+            label="Sisa"
+            value={
+              <>
+                <CountUp to={member.daysLeft} separator="." /> hari
+              </>
+            }
+          />
         ) : null}
         <DetailRow label="Member sejak" value={member.memberSince} />
       </dl>
@@ -823,11 +898,11 @@ function MemberDetail({
           ))}
         </ul>
       </div>
-    </DashboardCard>
+    </div>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border/40 pb-2 last:border-0">
       <dt className="text-muted-foreground">{label}</dt>
