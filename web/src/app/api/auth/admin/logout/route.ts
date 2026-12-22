@@ -1,7 +1,24 @@
-import { NextResponse } from "next/server";
-import { ADMIN_SESSION_COOKIE } from "@/lib/auth/session";
+import { NextResponse, type NextRequest } from "next/server";
+import { tryRecordAuditLog } from "@/lib/auth/audit";
+import {
+  ADMIN_SESSION_COOKIE,
+  verifyAdminSessionToken,
+} from "@/lib/auth/session";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const session = verifyAdminSessionToken(
+    request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
+  );
+
+  if (session) {
+    await tryRecordAuditLog({
+      actorType: "ADMIN",
+      actorId: session.sub,
+      activity: "ADMIN_LOGOUT",
+      object: `AdminUser:${session.sub}`,
+    });
+  }
+
   const response = NextResponse.json(
     { ok: true },
     { headers: { "Cache-Control": "no-store" } },

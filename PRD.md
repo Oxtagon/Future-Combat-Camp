@@ -172,7 +172,7 @@ Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena 
 | Pengajuan Private Training | member, tanggal, waktu, jenis kelas, keterangan, status, tanggal pengajuan, admin verifikator, alasan penolakan, waktu keputusan |
 | Perubahan Jadwal | sesi asli, tipe (LIBUR/PINDAH JADWAL), tanggal/sesi/kelas pengganti, alasan, admin, waktu |
 | Notifikasi | member, tipe, judul, isi, referensi, status baca, waktu |
-| Visit | nama, kontak, kategori, waktu, status |
+| Visit | nama, kontak, kategori, kelas, tanggal lahir, jenis kelamin, waktu, status |
 | Class | jenis (Boxing/Muay Thai), status |
 | Session | kelas, tanggal, jam mulai/selesai, kapasitas (default 20), status |
 | Attendance | member, sesi, waktu, token QR, status, admin verifikator |
@@ -245,4 +245,4 @@ Belum diputuskan. Jangan diasumsikan; tanyakan sebelum mengerjakan fase yang ber
 | Q20 | Perubahan jadwal: bagaimana kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL, dan apakah peserta otomatis pindah ke sesi pengganti? | 9 |
 | Q21 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | 4, 6, 8 |
 
-Catatan: Q2, Q3, Q8 (metode perpanjangan), Q9, dan Q13 sudah dijawab pada 2026-12-17/2026-12-20; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda. Q13 dijawab 2026-12-20: login Admin memakai email atau username.
+Catatan: Q2, Q3, Q8 (metode perpanjangan), Q9, dan Q13 sudah dijawab pada 2026-12-17/2026-12-20; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda. Q13 dijawab 2026-12-20: login Admin memakai email atau username. Q21 dijawab 2026-12-21: Admin membuat akun Member dengan email/username + password awal yang diisi Admin, password di-hash di server, dan Member bisa login setelah akun aktif. Q6 dijawab 2026-12-21: Visit tidak memakai kuota 20 dan hanya berlaku 1x/kelas. Q7 dijawab 2026-12-21: kuota ditahan saat QR absensi dibuat, dilepas saat ditolak/kedaluwarsa. Q10 dijawab 2026-12-21: masa berlaku QR absensi dan QR visit 15 menit.

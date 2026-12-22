@@ -22,11 +22,15 @@ async function withSecret<T>(
   }
 }
 
-function signToken(role: string, now = NOW) {
+function signToken(
+  role: string,
+  sub = "account-id",
+  now = NOW,
+) {
   const issuedAt = Math.floor(now / 1000);
   const payload = Buffer.from(
     JSON.stringify({
-      sub: "admin",
+      sub,
       role,
       iat: issuedAt,
       exp: issuedAt + 3600,
@@ -38,54 +42,64 @@ function signToken(role: string, now = NOW) {
   return `${payload}.${signature}`;
 }
 
-test("token sesi Admin dan Super Admin valid", async () => {
+test("token sesi Admin, Super Admin, dan Member valid dengan subject akun", async () => {
   await withSecret(SECRET, async () => {
     const session = await import(sessionHref);
 
-    for (const role of ["Admin", "Super Admin"]) {
-      const token = session.createAdminSessionToken(role, NOW);
+    for (const role of ["Admin", "Super Admin", "Member"]) {
+      const token = session.createSessionToken(role, "akun-123", NOW);
       assert.ok(token);
-      const verified = session.verifyAdminSessionToken(token, NOW + 1000);
+      const verified = session.verifySessionToken(token, NOW + 1000);
       assert.equal(verified?.role, role);
-      assert.equal(verified?.sub, "admin");
-      assert.equal(session.isAdminRole(verified?.role ?? ""), true);
+      assert.equal(verified?.sub, "akun-123");
     }
+
+    const adminToken = session.createSessionToken("Admin", "admin-1", NOW);
+    assert.equal(session.verifyAdminSessionToken(adminToken, NOW + 1000)?.sub, "admin-1");
+
+    const memberToken = session.createSessionToken("Member", "member-1", NOW);
+    assert.equal(session.verifyAdminSessionToken(memberToken, NOW + 1000), null);
+    assert.equal(session.verifySessionToken(memberToken, NOW + 1000)?.role, "Member");
   });
 });
 
 test("token kedaluwarsa, diubah, atau secret pendek ditolak", async () => {
   await withSecret(SECRET, async () => {
     const session = await import(sessionHref);
-    const token = session.createAdminSessionToken("Admin", NOW);
+    const token = session.createSessionToken("Admin", "admin-1", NOW);
     assert.ok(token);
 
     assert.equal(
-      session.verifyAdminSessionToken(
+      session.verifySessionToken(
         token,
-        NOW + (session.ADMIN_SESSION_MAX_AGE + 1) * 1000,
+        NOW + (session.SESSION_MAX_AGE + 1) * 1000,
       ),
       null,
     );
 
     const [payload, signature] = token.split(".");
     assert.equal(
-      session.verifyAdminSessionToken(`${payload}x.${signature}`, NOW + 1000),
+      session.verifySessionToken(`${payload}x.${signature}`, NOW + 1000),
       null,
     );
 
     await withSecret("secret-pendek", async () => {
-      assert.equal(session.verifyAdminSessionToken(token, NOW + 1000), null);
-      assert.equal(session.createAdminSessionToken("Admin", NOW), null);
+      assert.equal(session.verifySessionToken(token, NOW + 1000), null);
+      assert.equal(session.createSessionToken("Admin", "admin-1", NOW), null);
     });
   });
 });
 
-test("role Member bertanda tangan valid tetap bukan role admin", async () => {
+test("role Member bertanda tangan valid diterima sebagai sesi Member, bukan Admin", async () => {
   await withSecret(SECRET, async () => {
     const session = await import(sessionHref);
-    const token = signToken("Member");
-    const verified = session.verifyAdminSessionToken(token, NOW + 1000);
+    const token = signToken("Member", "member-1");
+    const verified = session.verifySessionToken(token, NOW + 1000);
     assert.equal(verified?.role, "Member");
     assert.equal(session.isAdminRole(verified?.role ?? ""), false);
+    assert.equal(session.isMemberRole(verified?.role ?? ""), true);
+    assert.equal(session.verifyAdminSessionToken(token, NOW + 1000), null);
+    assert.equal(session.getSessionCookieName("admin"), "fcc_admin_session");
+    assert.equal(session.getSessionCookieName("member"), "fcc_member_session");
   });
 });

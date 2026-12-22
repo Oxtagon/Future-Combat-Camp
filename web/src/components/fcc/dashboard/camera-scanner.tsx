@@ -159,7 +159,7 @@ export function CameraQrScanner({
                 Pindai QR dengan kamera
               </SheetTitle>
               <SheetDescription className="mt-1 text-sm text-muted-foreground">
-                QR member/visitor berganti otomatis setiap 1 menit.
+                QR member/visitor berlaku 15 menit.
               </SheetDescription>
             </div>
             <SheetClose

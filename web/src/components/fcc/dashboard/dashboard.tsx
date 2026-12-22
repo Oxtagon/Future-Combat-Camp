@@ -1,19 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  CalendarDays,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDownRight, CalendarDays, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   ChartMarker,
@@ -22,31 +10,20 @@ import {
   DetailTag,
 } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared";
 import { CountUp } from "@/components/unlumen-ui/count-up";
-import {
-  attendanceMonthly,
-  attendanceWeekly,
-  incomeSources,
-  kpis,
-  verificationQueue,
-  type Kpi,
-} from "@/lib/data/dashboard";
 import { formatRupiahCompactRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  AttendanceBarChart,
-} from "./charts";
+import { AttendanceBarChart } from "./charts";
 import { AnimatedTextNumbers } from "./animated-text-numbers";
 import {
   Badge,
-  classStyles,
   EmptyState,
   ErrorState,
   SegmentedPills,
   SkeletonCard,
   TrendChip,
-  type ClassKey,
 } from "./ui";
 import { ChartLegendItem } from "./page-ui";
+import { apiGet } from "@/lib/dashboard-client";
 
 const kpiIcons = {
   members: Users,
@@ -72,91 +49,136 @@ const incomeColors = {
   "membership-general": "var(--fcc-membership-general)",
   "membership-student": "var(--fcc-membership-student)",
   "visit-general": "var(--fcc-visit-general)",
-  "visit-student": "var(--fcc-visit-student)",
 } as const;
 
 const incomeBars = {
   "membership-general": "bg-fcc-membership-general",
   "membership-student": "bg-fcc-membership-student",
   "visit-general": "bg-fcc-visit-general",
-  "visit-student": "bg-fcc-visit-student",
 } as const;
 
-export type DashboardState = "ready" | "loading" | "empty" | "error";
+type AttendancePoint = {
+  label: string;
+  boxing: number;
+  boxingVisit: number;
+  muayThai: number;
+  muayThaiVisit: number;
+};
 
-const DashboardStateContext = createContext<DashboardState>("ready");
+type VerificationQueue = {
+  id: string;
+  label: string;
+  count: number;
+  tone: "purple" | "blue" | "orange";
+};
 
-function useDashboardState() {
-  return useContext(DashboardStateContext);
-}
+type IncomeSource = {
+  id: string;
+  label: string;
+  amount: number;
+  tone: "membership-general" | "membership-student" | "visit-general";
+};
 
-export function FccDashboard({ state = "ready" }: { state?: DashboardState }) {
+type Kpi = {
+  id: string;
+  label: string;
+  value: number;
+  valueKind: "number" | "currency";
+  change: number;
+  trend: "up" | "down";
+  detail: string;
+  icon: "members" | "attendance" | "income" | "expense";
+  tone: "green" | "blue" | "teal" | "orange";
+};
+
+type DashboardData = {
+  period: string;
+  kpis: Kpi[];
+  attendanceWeekly: AttendancePoint[];
+  attendanceMonthly: AttendancePoint[];
+  verificationQueue: VerificationQueue[];
+  incomeSources: IncomeSource[];
+};
+
+type State = "ready" | "loading" | "error";
+
+export function FccDashboard() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [state, setState] = useState<State>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    apiGet<DashboardData>("/api/admin/dashboard")
+      .then((d) => {
+        if (active) {
+          setData(d);
+          setState("ready");
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setState("error");
+          setError(err instanceof Error ? err.message : "Gagal memuat dashboard.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
   return (
-    <DashboardStateContext.Provider value={state}>
-      <section className="flex min-h-full flex-col gap-4 p-4 pb-4 md:p-8 md:pb-8">
-        <KpiGrid />
+    <section className="flex min-h-full flex-col gap-4 p-4 pb-4 md:p-8 md:pb-8">
+      {state === "loading" ? (
+        <SkeletonCard />
+      ) : state === "error" ? (
+        <DashboardCard>
+          <ErrorState title={error ?? "Gagal memuat data"} description="Periksa koneksi lalu coba lagi." />
+          <Button
+            type="button"
+            className="mt-4 h-12 w-full rounded-full text-sm font-medium"
+            onClick={() => {
+              setState("loading");
+              setError(null);
+              setReloadKey((key) => key + 1);
+            }}
+          >
+            Coba lagi
+          </Button>
+        </DashboardCard>
+      ) : (
+        <>
+          <KpiGrid kpis={data!.kpis} />
 
-        <CardStateView emptyTitle="Belum ada data absensi">
-          <AttendanceCard />
-        </CardStateView>
+          <AttendanceCard
+            weekly={data!.attendanceWeekly}
+            monthly={data!.attendanceMonthly}
+          />
 
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-          <CardStateView emptyTitle="Belum ada antrean verifikasi">
-            <VerificationQueueCard />
-          </CardStateView>
-          <CardStateView emptyTitle="Belum ada data pemasukan">
-            <IncomeSourcesCard />
-          </CardStateView>
-        </div>
-      </section>
-    </DashboardStateContext.Provider>
+          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <VerificationQueueCard queue={data!.verificationQueue} />
+            <IncomeSourcesCard sources={data!.incomeSources} period={data!.period} />
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
-function CardStateView({
-  children,
-  emptyTitle,
-  emptyDescription,
-}: {
-  children: ReactNode;
-  emptyTitle: string;
-  emptyDescription?: string;
-}) {
-  const state = useDashboardState();
-
-  if (state === "loading") return <SkeletonCard />;
-  if (state === "empty") {
-    return (
-      <DashboardCard>
-        <EmptyState title={emptyTitle} description={emptyDescription} />
-      </DashboardCard>
-    );
-  }
-  if (state === "error") {
-    return (
-      <DashboardCard>
-        <ErrorState />
-      </DashboardCard>
-    );
-  }
-
-  return <>{children}</>;
-}
-
-function KpiGrid() {
+function KpiGrid({ kpis }: { kpis: Kpi[] }) {
   return (
     <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {kpis.map((kpi) => (
-        <CardStateView key={kpi.id} emptyTitle={`Belum ada data ${kpi.label}`}>
-          <KpiCard kpi={kpi} />
-        </CardStateView>
+        <KpiCard key={kpi.id} kpi={kpi} />
       ))}
     </div>
   );
 }
 
 function KpiCard({ kpi }: { kpi: Kpi }) {
-  const Icon = kpiIcons[kpi.icon];
+  const Icon = kpiIcons[kpi.icon as keyof typeof kpiIcons];
 
   return (
     <DashboardCard className="flex flex-col gap-2.5 p-2.5 sm:gap-4 sm:p-4">
@@ -173,17 +195,8 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
           >
             <Icon className="size-3 sm:size-4" />
           </span>
-          <button
-            type="button"
-            aria-label={`Lihat detail ${kpi.label}`}
-            title="Detail tersedia di fase berikutnya"
-            className="hidden size-7 items-center justify-center rounded-md text-muted-foreground/60 transition hover:bg-muted hover:text-foreground xl:flex"
-          >
-            <ArrowUpRight className="size-3.5" />
-          </button>
         </div>
       </div>
-
       <div className="space-y-1.5 sm:space-y-2">
         <div className="flex flex-wrap items-end gap-1 sm:gap-2">
           <p className="text-xl font-bold leading-none tracking-normal tabular-nums sm:text-3xl">
@@ -207,71 +220,75 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
   );
 }
 
-function AttendanceCard() {
+function AttendanceCard({
+  weekly,
+  monthly,
+}: {
+  weekly: AttendancePoint[];
+  monthly: AttendancePoint[];
+}) {
   const [mode, setMode] = useState<"weekly" | "monthly">("weekly");
-  const data = mode === "weekly" ? attendanceWeekly : attendanceMonthly;
-  const totals = useMemo(
-    () =>
-      data.reduce(
-        (total, point) => ({
-          boxing: total.boxing + point.boxing + point.boxingVisit,
-          boxingVisit: total.boxingVisit + point.boxingVisit,
-          muayThai: total.muayThai + point.muayThai + point.muayThaiVisit,
-          muayThaiVisit: total.muayThaiVisit + point.muayThaiVisit,
-        }),
-        { boxing: 0, boxingVisit: 0, muayThai: 0, muayThaiVisit: 0 },
-      ),
-    [data],
+  const data = mode === "weekly" ? weekly : monthly;
+  const totals = data.reduce(
+    (t, p) => ({
+      boxing: t.boxing + p.boxing + p.boxingVisit,
+      boxingVisit: t.boxingVisit + p.boxingVisit,
+      muayThai: t.muayThai + p.muayThai + p.muayThaiVisit,
+      muayThaiVisit: t.muayThaiVisit + p.muayThaiVisit,
+    }),
+    { boxing: 0, boxingVisit: 0, muayThai: 0, muayThaiVisit: 0 },
   );
   const unit = mode === "weekly" ? "minggu" : "bulan";
+  const empty = totals.boxing + totals.muayThai + totals.boxingVisit + totals.muayThaiVisit === 0;
 
   return (
     <DashboardCard>
-      <DetailHeader
-        title={mode === "weekly" ? "Absensi per minggu" : "Absensi per bulan"}
-        subtitle={
-          mode === "weekly"
-            ? "Empat minggu terakhir · data contoh"
-            : "Enam bulan terakhir · data contoh"
-        }
-      >
-        <SegmentedPills
-          label="Periode absensi"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "weekly", label: "Minggu" },
-            { value: "monthly", label: "Bulan" },
-          ]}
-        />
-      </DetailHeader>
-
-      <div className="mt-6">
-        <AttendanceBarChart data={data} />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
-        <ChartLegendItem color="var(--fcc-boxing)" label="Boxing" />
-        <ChartLegendItem color="var(--fcc-muaythai)" label="Muay Thai" />
-        <ChartLegendItem color="var(--fcc-visit-general)" label="Visit" />
-      </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <AttendanceSummary
-          classKey="boxing"
-          total={totals.boxing}
-          visit={totals.boxingVisit}
-          average={Math.round(totals.boxing / data.length)}
-          unit={unit}
-        />
-        <AttendanceSummary
-          classKey="muay-thai"
-          total={totals.muayThai}
-          visit={totals.muayThaiVisit}
-          average={Math.round(totals.muayThai / data.length)}
-          unit={unit}
-        />
-      </div>
+      {empty ? (
+        <EmptyState title="Belum ada data absensi" description="Absensi dan visit akan tampil di sini setelah ada data verifikasi." />
+      ) : (
+        <>
+          <DetailHeader
+            title={mode === "weekly" ? "Absensi per minggu" : "Absensi per bulan"}
+            subtitle={
+              mode === "weekly"
+                ? "Empat minggu terakhir · data dari database"
+                : "Enam bulan terakhir · data dari database"
+            }
+          >
+            <SegmentedPills
+              label="Periode absensi"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "weekly", label: "Minggu" },
+                { value: "monthly", label: "Bulan" },
+              ]}
+            />
+          </DetailHeader>
+          <div className="mt-6"><AttendanceBarChart data={data} /></div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
+            <ChartLegendItem color="var(--fcc-boxing)" label="Boxing" />
+            <ChartLegendItem color="var(--fcc-muaythai)" label="Muay Thai" />
+            <ChartLegendItem color="var(--fcc-visit-general)" label="Visit" />
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <AttendanceSummary
+              classKey="boxing"
+              total={totals.boxing}
+              visit={totals.boxingVisit}
+              average={Math.round(totals.boxing / data.length)}
+              unit={unit}
+            />
+            <AttendanceSummary
+              classKey="muay-thai"
+              total={totals.muayThai}
+              visit={totals.muayThaiVisit}
+              average={Math.round(totals.muayThai / data.length)}
+              unit={unit}
+            />
+          </div>
+        </>
+      )}
     </DashboardCard>
   );
 }
@@ -283,13 +300,16 @@ function AttendanceSummary({
   average,
   unit,
 }: {
-  classKey: ClassKey;
+  classKey: "boxing" | "muay-thai";
   total: number;
   visit: number;
   average: number;
   unit: string;
 }) {
-  const style = classStyles[classKey];
+  const style =
+    classKey === "boxing"
+      ? { label: "Boxing", color: "var(--fcc-boxing)" }
+      : { label: "Muay Thai", color: "var(--fcc-muaythai)" };
 
   return (
     <div className="rounded-lg border border-border bg-foreground/5 p-3">
@@ -311,98 +331,87 @@ function AttendanceSummary({
   );
 }
 
-function VerificationQueueCard() {
-  const total = verificationQueue.reduce((sum, item) => sum + item.count, 0);
+function VerificationQueueCard({ queue }: { queue: VerificationQueue[] }) {
+  const total = queue.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <DashboardCard>
-      <DetailHeader
-        title="Antrean verifikasi"
-        subtitle="Menunggu tindakan Admin"
-      >
+      <DetailHeader title="Antrean verifikasi" subtitle="Menunggu tindakan Admin">
         <DetailTag color="var(--fcc-ending)">
           <CountUp to={total} separator="." /> menunggu
         </DetailTag>
       </DetailHeader>
-
-      <div className="mt-4 space-y-2">
-        {verificationQueue.map((item) => (
-          <div
-            key={item.id}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-foreground/5 p-3"
-          >
-            <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
-              <ChartMarker color={queueColors[item.tone]} />
-              <span className="truncate">{item.label}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-2">
-              <Badge tone="neutral">
-                <CountUp to={item.count} separator="." />
-              </Badge>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                title="Tersedia di Fase 4"
-                className="h-7 px-2.5 text-[11px]"
-              >
-                Buka
-              </Button>
-            </span>
-          </div>
-        ))}
-      </div>
+      {total === 0 ? (
+        <EmptyState title="Belum ada antrean verifikasi" description="Pendaftaran, perpanjangan, dan private training yang menunggu akan tampil di sini." />
+      ) : (
+        <div className="mt-4 space-y-2">
+          {queue.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-3 rounded-lg border border-border bg-foreground/5 p-3"
+            >
+              <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                <ChartMarker color={queueColors[item.tone]} />
+                <span className="truncate">{item.label}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <Badge tone="neutral">
+                  <CountUp to={item.count} separator="." />
+                </Badge>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </DashboardCard>
   );
 }
-function IncomeSourcesCard() {
-  const total = incomeSources.reduce((sum, source) => sum + source.amount, 0);
+
+function IncomeSourcesCard({
+  sources,
+  period,
+}: {
+  sources: IncomeSource[];
+  period: string;
+}) {
+  const total = sources.reduce((sum, s) => sum + s.amount, 0);
 
   return (
     <DashboardCard>
-      <DetailHeader
-        title="Pemasukan per sumber"
-        subtitle={
-          <>
-            Total{" "}
-            <span className="tabular-nums">
-              <CountUp to={total} formatter={formatRupiahCompactRounded} />
-            </span>{" "}
-            · November 2026
-          </>
-        }
-      />
-
-      <div className="mt-5 space-y-4">
-        {incomeSources.map((source) => {
-          const percent = (source.amount / total) * 100;
-
-          return (
-            <div key={source.id}>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChartMarker color={incomeColors[source.tone]} />
-                  <span className="truncate text-muted-foreground">
-                    {source.label}
+      <DetailHeader title="Pemasukan per sumber">
+        <>
+          Total <span className="tabular-nums"><CountUp to={total} formatter={formatRupiahCompactRounded} /></span> ·
+          {period}
+        </>
+      </DetailHeader>
+      {total === 0 ? (
+        <EmptyState title="Belum ada data pemasukan" description="Transaksi membership dan visit yang lunas akan tampil di sini." />
+      ) : (
+        <div className="mt-5 space-y-4">
+          {sources.map((source) => {
+            const percent = (source.amount / total) * 100;
+            return (
+              <div key={source.id}>
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ChartMarker color={incomeColors[source.tone]} />
+                    <span className="truncate text-muted-foreground">{source.label}</span>
                   </span>
-                </span>
-                <span className="shrink-0 font-medium tabular-nums">
-                  <CountUp
-                    to={source.amount}
-                    formatter={formatRupiahCompactRounded}
+                  <span className="shrink-0 font-medium tabular-nums">
+                    <CountUp to={source.amount} formatter={formatRupiahCompactRounded} />
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]">
+                  <div
+                    className={cn("h-full rounded-full", incomeBars[source.tone])}
+                    style={{ width: `${percent}%` }}
                   />
-                </span>
+                </div>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]">
-                <div
-                  className={cn("h-full rounded-full", incomeBars[source.tone])}
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </DashboardCard>
   );
 }

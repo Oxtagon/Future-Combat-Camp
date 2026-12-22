@@ -1,8 +1,8 @@
 "use client";
 
 import { Clock, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { MockQr } from "@/components/fcc/user/mock-qr";
-import { useRotatingCode } from "@/hooks/use-rotating-code";
 import {
   Sheet,
   SheetClose,
@@ -15,25 +15,53 @@ import {
 export type VisitorQrDetails = {
   name: string;
   phone: string;
-  birthDate: string;
-  gender: string;
   className: string;
   category: string;
+};
+
+export type VisitorQrData = {
+  token: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  UMUM: "Umum",
+  PELAJAR: "Pelajar",
 };
 
 export function VisitorQrSheet({
   open,
   onOpenChange,
   details,
+  qr,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   details: VisitorQrDetails;
+  qr: VisitorQrData | null;
 }) {
-  const { code, secondsLeft, progress } = useRotatingCode(
-    "VIS-8Y4Z2L",
-    open,
-  );
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const tick = () => setNow(Date.now());
+    const timeout = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
+    };
+  }, [open, qr?.expiresAt]);
+
+  const createdAt = qr ? new Date(qr.createdAt).getTime() : 0;
+  const expiresAt = qr ? new Date(qr.expiresAt).getTime() : 0;
+  const remainingMs = qr ? Math.max(0, expiresAt - (now ?? createdAt)) : 0;
+  const totalMs = Math.max(1, expiresAt - createdAt);
+  const progress = Math.max(0, Math.min(1, remainingMs / totalMs));
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+  const expired = Boolean(qr) && remainingMs <= 0;
+  const token = qr?.token ?? "FCC";
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -68,7 +96,7 @@ export function VisitorQrSheet({
 
         <div className="mt-5 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
           <MockQr
-            value={code}
+            value={token}
             className="mx-auto max-w-[220px] rounded-2xl"
             label={`QR absensi ${details.name || "pengunjung"}`}
           />
@@ -77,11 +105,11 @@ export function VisitorQrSheet({
               {details.name || "Visitor"}
             </p>
             <p className="mt-1 text-sm text-[#6d7994]">
-              {details.className} · {details.category}
+              {details.className} · {CATEGORY_LABEL[details.category.toUpperCase()] ?? details.category}
             </p>
             <p className="mt-1 text-xs text-[#7d88a0]">{details.phone}</p>
             <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
-              {code}
+              {token}
             </p>
             <div className="mx-auto mt-2 h-1.5 max-w-[200px] overflow-hidden rounded-full bg-[#dbe4ff]">
               <div
@@ -90,21 +118,25 @@ export function VisitorQrSheet({
               />
             </div>
             <p className="mt-1.5 text-xs text-[#6d7994]">
-              Kode unik berganti dalam {secondsLeft} detik
+              {expired ? "QR sudah kedaluwarsa" : `Berlaku ${secondsLeft} detik lagi`}
             </p>
           </div>
         </div>
 
         <div className="mt-5 flex justify-center">
-          <span className="flex items-center gap-2 rounded-full bg-[#eef3ff] px-4 py-2 text-sm font-semibold text-[#58688b]">
+          <span
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${
+              expired ? "bg-[#fff0f0] text-[#b83b3b]" : "bg-[#eef3ff] text-[#58688b]"
+            }`}
+          >
             <Clock className="size-4" />
-            Menunggu verifikasi admin
+            {expired ? "QR kedaluwarsa" : "Menunggu verifikasi admin"}
           </span>
         </div>
 
         <p className="mt-4 text-center text-xs leading-5 text-[#77839d]">
-          QR contoh dengan kode unik yang berganti setiap 1 menit. Verifikasi
-          dan masa berlaku QR menyusul.
+          QR berlaku 15 menit dan hanya bisa digunakan sekali. Tunjukkan kepada
+          admin saat tiba.
         </p>
       </SheetContent>
     </Sheet>

@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BookOpen, ChevronRight, Pencil, Save, X } from "lucide-react";
 import { UserPageShell, UserTopBar, UserToast } from "@/components/fcc/user/user-shell";
 import { UserProfileSkeleton } from "@/components/fcc/user/user-page-skeletons";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useUserPageLoading } from "@/hooks/use-user-page-loading";
 import { formatDateId, parseDisplayDateId, toIsoDate } from "@/lib/date";
+import { logoutMember } from "@/lib/auth/client";
 import { userMember } from "@/lib/data/user";
 
 type ProfileCategory = "Umum" | "Pelajar";
@@ -37,9 +39,11 @@ const profileInputClass =
   "h-12 w-full rounded-2xl border border-[#dfe7f5] bg-[#f8faff] px-4 text-sm font-semibold text-[#101633] outline-none transition-colors placeholder:font-medium placeholder:text-[#98a3b8] focus:border-[#2046e9] focus:bg-white";
 
 export default function UserProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<ProfileForm>(initialProfile);
   const [editOpen, setEditOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const isLoading = useUserPageLoading();
 
   if (isLoading) {
@@ -118,9 +122,20 @@ export default function UserProfilePage() {
           </dl>
         </div>
 
-        <Link href="/login" className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8]">
-          Keluar
-        </Link>
+        <button
+          type="button"
+          disabled={loggingOut}
+          onClick={() => {
+            setLoggingOut(true);
+            void logoutMember().finally(() => {
+              router.replace("/login/member");
+              router.refresh();
+            });
+          }}
+          className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8] disabled:cursor-wait disabled:opacity-70"
+        >
+          {loggingOut ? "Keluar..." : "Keluar"}
+        </button>
       </section>
 
       {editOpen ?

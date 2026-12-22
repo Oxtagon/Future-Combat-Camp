@@ -14,6 +14,7 @@ import {
 type LoginResponse = {
   ok?: boolean;
   role?: string;
+  redirectTo?: string;
   error?: string;
 } | null;
 
@@ -45,14 +46,20 @@ export function RoleLoginPage() {
       const data = (await response.json().catch(() => null)) as LoginResponse;
 
       if (!response.ok) {
+        if (data?.redirectTo) {
+          router.replace(data.redirectTo);
+          router.refresh();
+          return;
+        }
         setNotice(data?.error ?? "Login gagal. Coba lagi.");
         return;
       }
 
       const destination =
-        data?.role === "Admin" || data?.role === "Super Admin"
+        data?.redirectTo ??
+        (data?.role === "Admin" || data?.role === "Super Admin"
           ? "/dashboard"
-          : "/user";
+          : "/user");
       router.replace(destination);
       router.refresh();
     } catch {

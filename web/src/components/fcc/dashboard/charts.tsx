@@ -2,7 +2,7 @@
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { DashboardChartTooltip } from "@/components/watermelon/capitalio-dashboard/components/capitalio/shared";
-import type { AttendancePoint, MoneyPoint } from "@/lib/data/dashboard";
+import type { AttendancePoint, MoneyPoint } from "@/lib/dashboard-types";
 import { formatNumber, formatRupiahCompact } from "@/lib/format";
 
 const boxingColor = "var(--fcc-boxing)";
@@ -283,7 +283,7 @@ export function MoneyLineChart({
             />
             <YAxis
               axisLine={false}
-              domain={[0, "auto"]}
+              domain={[(min: number) => Math.min(0, min), "auto"]}
               tick={axisTick}
               tickFormatter={formatRupiahAxis}
               tickLine={false}

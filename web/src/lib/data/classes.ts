@@ -1,5 +1,6 @@
-import type { ClassKey } from "./dashboard";
 import dummy from "./dummy.json";
+
+type ClassKey = "boxing" | "muay-thai";
 
 export type ClassSession = {
   id: string;

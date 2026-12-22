@@ -14,7 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { dashboardMeta } from "@/lib/data/dashboard";
+import { useAuthSession } from "@/components/fcc/auth/session-provider";
 import { cn } from "@/lib/utils";
 import { ExpandableTabs, type TabItem } from "./expandable-tabs";
 
@@ -38,16 +38,18 @@ const utilityNavigation: TabItem[] = [
 ];
 
 function NavAccount() {
+  const { account } = useAuthSession();
+
   return (
     <Link
       href="/dashboard/admin"
       aria-label="Profil admin"
-      title="Profil admin"
+      title={account ? `Profil ${account.name}` : "Profil admin"}
       className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     >
       <Avatar className="size-9 border border-border">
         <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
-          AD
+          {account?.initials ?? "AD"}
         </AvatarFallback>
       </Avatar>
     </Link>
@@ -70,7 +72,7 @@ function BrandMark() {
 }
 
 export function FccTopbar({
-  title = dashboardMeta.title,
+  title = "Dashboard",
 }: {
   title?: string;
 }) {

@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useAuthSession } from "@/components/fcc/auth/session-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -160,6 +161,7 @@ function SidebarBrand() {
 
 function SidebarAccount() {
   const router = useRouter();
+  const { account } = useAuthSession();
 
   return (
     <DropdownMenu>
@@ -168,11 +170,11 @@ function SidebarAccount() {
       >
         <Avatar className="size-7 shrink-0 border border-border">
           <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
-            AD
+            {account?.initials ?? "AD"}
           </AvatarFallback>
         </Avatar>
         <span className="min-w-0 flex-1 truncate text-left text-sm font-medium">
-          Admin FCC
+          {account?.name ?? "Admin FCC"}
         </span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
@@ -182,7 +184,9 @@ function SidebarAccount() {
         side="right"
         sideOffset={16}
       >
-        <DropdownMenuLabel>Akun Admin</DropdownMenuLabel>
+        <DropdownMenuLabel>
+          {account?.role ? `Akun ${account.role}` : "Akun Admin"}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/dashboard/admin" />}>
           Profil

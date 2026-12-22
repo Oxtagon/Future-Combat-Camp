@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import {
-  FccDashboard,
-  type DashboardState,
-} from "@/components/fcc/dashboard/dashboard";
+import { FccDashboard } from "@/components/fcc/dashboard/dashboard";
 import { FccDashboardLayout } from "@/components/fcc/dashboard/layout";
 
 export const metadata: Metadata = {
@@ -12,22 +9,10 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-type DashboardPageProps = {
-  searchParams: Promise<{ state?: string }>;
-};
-
-export default async function DashboardPage({
-  searchParams,
-}: DashboardPageProps) {
-  const { state } = await searchParams;
-  const dashboardState: DashboardState =
-    state === "loading" || state === "empty" || state === "error"
-      ? state
-      : "ready";
-
+export default function DashboardPage() {
   return (
     <FccDashboardLayout>
-      <FccDashboard state={dashboardState} />
+      <FccDashboard />
     </FccDashboardLayout>
   );
 }

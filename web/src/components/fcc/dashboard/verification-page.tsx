@@ -4,87 +4,57 @@ import { useState } from "react";
 import { ScanBarcode, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CameraQrScanner } from "./camera-scanner";
-import { normalizeQrCode } from "@/hooks/use-rotating-code";
-import {
-  verificationItems,
-  type VerificationItem,
-  type VerificationKind,
-} from "@/lib/data/verification";
-import {
-  calculateRenewalPeriod,
-  formatDateLongId,
-} from "@/lib/date";
+import { VerificationQueueSection } from "./verification-queue";
+import { formatDateLongId } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import {
-  AvatarInitials,
-  Badge,
-  DashboardCard,
-  EmptyState,
-} from "./ui";
-import {
-  Field,
-  Notice,
-  PageBottomSpace,
-  PageHeader,
-  fieldClassName,
-} from "./page-ui";
+import { AvatarInitials, Badge, DashboardCard, EmptyState } from "./ui";
+import { Field, Notice, PageBottomSpace, PageHeader, fieldClassName } from "./page-ui";
+import { apiGet, apiPostJson } from "@/lib/dashboard-client";
 
-const kindLabel: Record<VerificationKind, string> = {
-  registration: "Pendaftaran member",
-  attendance: "Absensi",
-  visit: "Visit",
-  renewal: "Perpanjangan membership",
-  "private-training": "Private Training",
+const tokenStatusLabel: Record<string, string> = {
+  PENDING: "Menunggu",
+  USED: "Terpakai",
+  REJECTED: "Ditolak",
+  EXPIRED: "Kedaluwarsa",
 };
 
-const kindInfo: Record<VerificationKind, string> = {
-  registration:
-    "Data lengkap. Keanggotaan aktif setelah disetujui dan pembayaran dikonfirmasi.",
-  attendance: "Membership aktif. Absensi dicatat setelah disetujui.",
-  visit: "Data lengkap. Visit selesai setelah pembayaran dikonfirmasi.",
-  renewal:
-    "Pengajuan perpanjangan. Masa aktif dan cashflow baru berubah setelah pembayaran tunai dikonfirmasi Admin.",
-  "private-training":
-    "Pengajuan Private Training. Setujui atau tolak dengan alasan; belum ada perhitungan biaya otomatis.",
+const kindLabel: Record<string, string> = {
+  ATTENDANCE: "Absensi",
+  VISIT: "Visit",
 };
+
+type QrState = {
+  token: { token: string; type: string; status: string; createdAt: string; expiresAt: string };
+  attendance: {
+    id: string;
+    status: string;
+    waktu: string | null;
+    member: { id: string; name: string; email: string; phone: string };
+    session: { id: string; date: string; startTime: string; endTime: string; class: { id: string; jenis: string } };
+    admin: { id: string; name: string } | null;
+  } | null;
+  visit: {
+    id: string;
+    status: string;
+    name: string;
+    contact: string;
+    class: { id: string; jenis: string };
+  } | null;
+  transaction: { id: string; amount: number; paymentMethod: string; status: string; confirmedAt: string } | null;
+} | null;
 
 type NoticeState = { tone: "success" | "info" | "error"; text: string } | null;
 
-function needsNominal(kind: VerificationKind) {
-  return kind === "registration" || kind === "visit" || kind === "renewal";
-}
-
-function normalizePhone(value: string) {
-  const digits = value.replace(/\D/g, "");
-  return digits.startsWith("62") ? `0${digits.slice(2)}` : digits;
-}
-
-function findVerificationItem(rawValue: string, items: VerificationItem[]) {
-  const normalizedCode = normalizeQrCode(rawValue);
-  const byCode = items.find((item) => item.code === normalizedCode);
-  if (byCode) return { item: byCode, matchedBy: "code" as const };
-
-  const phone = normalizePhone(rawValue);
-  if (phone.length >= 8) {
-    const byPhone = items.find(
-      (item) => normalizePhone(item.whatsapp) === phone,
-    );
-    if (byPhone) return { item: byPhone, matchedBy: "phone" as const };
-  }
-  return null;
-}
-
 export function FccVerificationPage() {
-  const [items, setItems] = useState(verificationItems);
-  const [selectedId, setSelectedId] = useState("");
   const [code, setCode] = useState("");
   const [searchNotice, setSearchNotice] = useState<NoticeState>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [nominal, setNominal] = useState("");
   const [reason, setReason] = useState("");
   const [actionNotice, setActionNotice] = useState<NoticeState>(null);
-
-  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const [selected, setSelected] = useState<QrState>(null);
+  const [loading, setLoading] = useState(false);
+  const [deciding, setDeciding] = useState(false);
 
   function resetActionFields() {
     setNominal("");
@@ -92,35 +62,31 @@ export function FccVerificationPage() {
     setActionNotice(null);
   }
 
-  function applyCodeSearch(rawValue: string) {
+  async function applyCodeSearch(rawValue: string) {
     const entered = rawValue.trim();
     if (!entered) {
-      setSearchNotice({
-        tone: "error",
-        text: "Scan barcode atau masukkan kode unik/nomor dulu.",
-      });
+      setSearchNotice({ tone: "error", text: "Masukkan kode QR atau scan dulu." });
       return;
     }
-
-    const match = findVerificationItem(entered, items);
-    if (!match) {
+    setLoading(true);
+    setSearchNotice(null);
+    try {
+      const state = await apiGet<QrState>(`/api/admin/qr/${encodeURIComponent(entered)}`);
+      setSelected(state);
+      resetActionFields();
+      setSearchNotice({
+        tone: "success",
+        text: `Kode ${entered} ditemukan.`,
+      });
+    } catch (err: unknown) {
+      setSelected(null);
       setSearchNotice({
         tone: "error",
-        text: `Kode atau nomor ${entered.toUpperCase()} tidak ditemukan atau sudah diverifikasi.`,
+        text: err instanceof Error ? err.message : "Kode tidak ditemukan atau sudah diverifikasi.",
       });
-      return;
+    } finally {
+      setLoading(false);
     }
-
-    const { item, matchedBy } = match;
-    setSelectedId(item.id);
-    setCode(item.code);
-    resetActionFields();
-    setSearchNotice({
-      tone: "success",
-      text: `${matchedBy === "phone" ? "Nomor" : "Kode"} ${
-        matchedBy === "phone" ? item.whatsapp : item.code
-      } ditemukan: ${item.name} (${kindLabel[item.kind]}).`,
-    });
   }
 
   function searchCode() {
@@ -133,89 +99,60 @@ export function FccVerificationPage() {
     applyCodeSearch(value);
   }
 
-  function removeSelected(successText: string) {
-    if (!selected) return;
-    setItems((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId("");
-    setCode("");
-    setSearchNotice(null);
-    setActionNotice({ tone: "success", text: successText });
-    setNominal("");
-    setReason("");
-  }
-
-  function approve() {
-    if (!selected) return;
-    const value = Number(nominal);
-    if (needsNominal(selected.kind) && (!Number.isFinite(value) || value <= 0)) {
+  async function decide(decision: "APPROVED" | "REJECTED") {
+    if (!selected?.token.token || deciding) return;
+    if (decision === "REJECTED" && !reason.trim()) {
+      setActionNotice({ tone: "error", text: "Alasan penolakan wajib diisi." });
+      return;
+    }
+    const body: Record<string, unknown> = { decision, reason: reason.trim() };
+    if (selected.token.type === "VISIT" && decision === "APPROVED") {
+      const value = Number(nominal);
+      if (!Number.isFinite(value) || value <= 0) {
+        setActionNotice({ tone: "error", text: "Isi nominal pembayaran lebih dari nol." });
+        return;
+      }
+      body.amount = value;
+      body.paymentMethod = "Tunai di camp";
+      body.category = "Visit";
+    }
+    setDeciding(true);
+    setActionNotice(null);
+    try {
+      await apiPostJson(`/api/admin/qr/${encodeURIComponent(selected.token.token)}/decision`, body);
+      const notice: NoticeState = {
+        tone: "success",
+        text:
+          selected.token.type === "VISIT" ? "Visit disetujui dan tercatat di transaksi."
+          : decision === "APPROVED" ? "Absensi disetujui."
+          : "Absensi ditolak.",
+      };
+      setSelected(null);
+      setCode("");
+      setNominal("");
+      setReason("");
+      setActionNotice(notice);
+    } catch (err: unknown) {
       setActionNotice({
         tone: "error",
-        text: "Isi nominal pembayaran lebih dari nol untuk menyetujui.",
+        text: err instanceof Error ? err.message : "Gagal memproses keputusan.",
       });
-      return;
+    } finally {
+      setDeciding(false);
     }
-
-    if (
-      selected.kind === "renewal" &&
-      selected.currentPeriodEndIso &&
-      selected.packageMonths
-    ) {
-      const period = calculateRenewalPeriod(
-        selected.currentPeriodEndIso,
-        selected.packageMonths,
-      );
-      removeSelected(
-        `${selected.name} diperpanjang ${period.label}. Pembayaran Rp ${value.toLocaleString("id-ID")} dikonfirmasi (data contoh).`,
-      );
-      return;
-    }
-
-    if (selected.kind === "attendance") {
-      removeSelected(
-        `${selected.name} disetujui; absensi tercatat (data contoh).`,
-      );
-      return;
-    }
-    if (selected.kind === "private-training") {
-      removeSelected(
-        `${selected.name} disetujui untuk Private Training (data contoh).`,
-      );
-      return;
-    }
-    removeSelected(
-      `${selected.name} dikonfirmasi dan disetujui (data contoh).`,
-    );
   }
 
-  function reject() {
-    if (!selected) return;
-    if (!reason.trim()) {
-      setActionNotice({ tone: "error", text: "Alasan wajib diisi." });
-      return;
-    }
-
-    removeSelected(`${selected.name} ditolak: ${reason.trim()} (data contoh).`);
-  }
-
-  const renewalPreview =
-    selected?.kind === "renewal" &&
-    selected.currentPeriodEndIso &&
-    selected.packageMonths
-      ? calculateRenewalPeriod(
-          selected.currentPeriodEndIso,
-          selected.packageMonths,
-        )
-      : null;
+  const item = selected;
+  const isVisit = item?.token.type === "VISIT";
+  const isAttendance = item?.token.type === "ATTENDANCE";
+  const showNominal = isVisit;
 
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
-      <PageHeader
-        title="Verifikasi"
-        subtitle="Pindai QR atau scan barcode untuk memverifikasi kode unik atau nomor WhatsApp. Data contoh."
-      />
+      <PageHeader title="Verifikasi" subtitle="Pindai QR atau masukkan kode token untuk memverifikasi absensi atau visit." />
 
       <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-        <Field label="Scan barcode / kode unik / nomor">
+        <Field label="Kode QR / token">
           <div className="flex flex-col gap-2 md:flex-row">
             <input
               value={code}
@@ -223,269 +160,139 @@ export function FccVerificationPage() {
               onKeyDown={(event) => {
                 if (event.key === "Enter") searchCode();
               }}
-              placeholder="Scan barcode atau ketik kode unik / nomor WhatsApp"
-              className={cn(fieldClassName, "flex-1")}
+              placeholder="FCC-xxxx-xxxx"
+              className={cn(fieldClassName, "min-w-0 text-base md:flex-1 md:text-sm")}
+              disabled={loading}
             />
-            <Button
-              type="button"
-              className="h-12 shrink-0 rounded-full px-6 text-sm font-medium"
-              onClick={searchCode}
-            >
-              <ScanBarcode className="size-4" />
-              Scan Barcode
+            <Button type="button" disabled={loading || !code.trim()} onClick={searchCode} className="h-12 w-full rounded-full px-6 text-sm font-medium md:w-auto">
+              {loading ?
+                "Memeriksa..."
+              : <>
+                  <ScanBarcode className="size-4" /> Cari
+                </>
+              }
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 shrink-0 rounded-full border-border bg-card px-6 text-sm font-medium"
-              onClick={() => setCameraOpen(true)}
-            >
+            <Button type="button" variant="outline" className="h-12 shrink-0 rounded-full border-border bg-card px-6 text-sm font-medium" disabled={loading} onClick={() => setCameraOpen(true)}>
               <ScanLine className="size-4" />
               Pindai kamera
             </Button>
           </div>
         </Field>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Pindai QR member/visitor dengan kamera atau barcode scanner, atau
-          ketik kode unik/nomor WhatsApp. Contoh: ABS-7K2M9Q atau
-          0812-3456-7801.
-        </p>
-        {searchNotice ? (
+        <p className="mt-2 text-xs text-muted-foreground">Scan QR member/visitor dengan kamera, atau ketik kode token. QR berlaku 15 menit dan hanya bisa dipakai sekali.</p>
+        {searchNotice ?
           <div className="mt-3">
             <Notice tone={searchNotice.tone}>{searchNotice.text}</Notice>
           </div>
-        ) : null}
+        : null}
       </DashboardCard>
 
       <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-        {selected ? (
+        {!item ?
           <>
+            <EmptyState title="Belum ada data dipindai" description="Pindai QR atau masukkan kode token untuk melihat detail verifikasi." />
+            {actionNotice ?
+              <div className="mt-3">
+                <Notice tone={actionNotice.tone}>{actionNotice.text}</Notice>
+              </div>
+            : null}
+          </>
+        : <>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-4">
                 <AvatarInitials
-                  initials={selected.initials}
-                  classKey={selected.classKey}
+                  initials={
+                    (isAttendance ? (item.attendance?.member.name ?? "") : (item.visit?.name ?? ""))
+                      .split(/\s+/)
+                      .map((w) => w[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase() || "M"
+                  }
                   className="size-14 text-base"
                 />
                 <div className="min-w-0">
-                  <h3 className="truncate text-xl font-medium">
-                    {selected.name}
-                  </h3>
+                  <h3 className="truncate text-xl font-medium">{isAttendance ? item.attendance?.member.name : (item.visit?.name ?? "—")}</h3>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    {kindLabel[selected.kind]} · kode {selected.code}
+                    {kindLabel[item.token.type]} · {item.token.status}
                   </p>
                 </div>
               </div>
-              <Badge tone="ending">Pending</Badge>
+              <Badge
+                tone={
+                  item.token.status === "PENDING" ? "ending"
+                  : item.token.status === "USED" ?
+                    "active"
+                  : "inactive"
+                }>
+                {tokenStatusLabel[item.token.status] ?? item.token.status}
+              </Badge>
             </div>
 
             <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
               <div className="min-w-0">
-                <div className="flex flex-wrap gap-2">
-                  <Badge tone="neutral">{selected.category}</Badge>
-                  {selected.classKey ? (
-                    <Badge
-                      tone={
-                        selected.classKey === "boxing" ? "boxing" : "muaythai"
-                      }
-                    >
-                      {selected.classKey === "boxing" ? "Boxing" : "Muay Thai"}
-                    </Badge>
-                  ) : null}
-                </div>
-
                 <dl className="mt-5 space-y-2 text-sm">
-                  <DetailRow label="WhatsApp" value={selected.whatsapp} />
-                  <DetailRow label="Kategori" value={selected.category} />
-                  {selected.kind === "registration" ? (
-                    <DetailRow
-                      label="Bukti pelajar"
-                      value={selected.proofLabel ?? "Tidak perlu"}
-                    />
-                  ) : null}
-                  {selected.kind === "attendance" ? (
+                  <DetailRow label="Kode" value={item.token.token} />
+                  {isAttendance ?
                     <>
-                      <DetailRow
-                        label="Kelas"
-                        value={
-                          selected.classKey === "boxing"
-                            ? "Boxing"
-                            : "Muay Thai"
-                        }
-                      />
-                      <DetailRow label="Sesi" value={selected.session ?? "—"} />
-                      <DetailRow label="Status membership" value="Aktif" />
+                      <DetailRow label="Member" value={item.attendance!.member.name} />
+                      <DetailRow label="WhatsApp" value={item.attendance!.member.phone} />
+                      <DetailRow label="Kelas" value={item.attendance!.session.class.jenis} />
+                      <DetailRow label="Sesi" value={`${item.attendance!.session.startTime}–${item.attendance!.session.endTime}`} />
+                      <DetailRow label="Tanggal" value={formatDateLongId(new Date(item.attendance!.session.date))} />
                     </>
-                  ) : null}
-                  {selected.kind === "visit" ? (
-                    <DetailRow
-                      label="Status pembayaran"
-                      value="Belum lunas"
-                    />
-                  ) : null}
-                  {selected.kind === "renewal" ? (
-                    <>
-                      <DetailRow
-                        label="Paket perpanjangan"
-                        value={selected.packageLabel ?? "—"}
-                      />
-                      <DetailRow
-                        label="Masa aktif saat ini"
-                        value={selected.currentPeriod ?? "—"}
-                      />
-                      {renewalPreview ? (
-                        <DetailRow
-                          label="Periode baru"
-                          value={renewalPreview.label}
-                        />
-                      ) : null}
-                      <DetailRow
-                        label="Metode pembayaran"
-                        value={selected.paymentMethodLabel ?? "Tunai di camp"}
-                      />
+                  : <>
+                      <DetailRow label="Nama" value={item.visit!.name} />
+                      <DetailRow label="Kontak" value={item.visit!.contact} />
+                      <DetailRow label="Kelas" value={item.visit!.class.jenis} />
+                      <DetailRow label="Status pembayaran" value={item.transaction ? "Lunas" : "Belum lunas"} />
                     </>
-                  ) : null}
-                  {selected.kind === "private-training" ? (
-                    <>
-                      <DetailRow
-                        label="Tanggal"
-                        value={
-                          selected.preferredDateIso
-                            ? formatDateLongId(selected.preferredDateIso)
-                            : "—"
-                        }
-                      />
-                      <DetailRow
-                        label="Waktu"
-                        value={selected.preferredTime ?? "—"}
-                      />
-                      <DetailRow
-                        label="Kelas"
-                        value={
-                          selected.classKey === "boxing"
-                            ? "Boxing"
-                            : "Muay Thai"
-                        }
-                      />
-                      <DetailRow
-                        label="Keterangan"
-                        value={selected.notes ?? "—"}
-                      />
-                    </>
-                  ) : null}
-                  <DetailRow
-                    label={
-                      selected.kind === "attendance"
-                        ? "Waktu absen"
-                        : selected.kind === "visit"
-                          ? "Waktu datang"
-                          : selected.kind === "registration"
-                            ? "Waktu daftar"
-                            : "Waktu pengajuan"
-                    }
-                    value={`${selected.dateLabel}, ${selected.timeLabel}`}
-                  />
+                  }
+                  <DetailRow label="Dibuat" value={formatDateLongId(new Date(item.token.createdAt))} />
+                  <DetailRow label="Kedaluwarsa" value={formatDateLongId(new Date(item.token.expiresAt))} />
                 </dl>
-
-                <p className="mt-4 rounded-2xl bg-fcc-active/10 px-4 py-3 text-sm text-fcc-active">
-                  {kindInfo[selected.kind]}
-                </p>
               </div>
 
               <div className="min-w-0 space-y-3">
-                {needsNominal(selected.kind) ? (
+                {showNominal && (
                   <Field label="Nominal diterima (Rp)">
-                    <input
-                      type="number"
-                      min={0}
-                      value={nominal}
-                      onChange={(event) => setNominal(event.target.value)}
-                      placeholder={
-                        selected.kind === "renewal"
-                          ? "Diisi admin setelah pembayaran tunai diterima"
-                          : "Diisi admin setelah pembayaran diterima"
-                      }
-                      className={fieldClassName}
-                    />
+                    <input type="number" min={0} value={nominal} onChange={(event) => setNominal(event.target.value)} placeholder="Diisi admin setelah pembayaran tunai diterima" className={fieldClassName} />
                   </Field>
-                ) : null}
-
+                )}
                 <Field label="Alasan (wajib jika menolak)">
-                  <textarea
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    rows={2}
-                    placeholder="Contoh: sesi sudah penuh atau jadwal bentrok"
-                    className={cn(fieldClassName, "h-auto py-3")}
-                  />
+                  <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Contoh: data tidak lengkap" className={cn(fieldClassName, "h-auto py-3")} />
                 </Field>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button
-                    type="button"
-                    disabled={
-                      needsNominal(selected.kind) && Number(nominal) <= 0
-                    }
-                    className="h-12 flex-1 rounded-full text-sm font-medium"
-                    onClick={approve}
-                  >
-                    {selected.kind === "attendance"
-                      ? "Setujui absensi"
-                      : selected.kind === "private-training"
-                        ? "Setujui Private Training"
-                        : selected.kind === "renewal"
-                          ? "Konfirmasi bayar & perpanjang"
-                          : "Konfirmasi bayar dan setujui"}
+                  <Button type="button" disabled={deciding || (showNominal && Number(nominal) <= 0)} onClick={() => decide("APPROVED")} className="h-12 flex-1 rounded-full text-sm font-medium">
+                    {deciding ?
+                      "Memproses..."
+                    : isAttendance ?
+                      "Setujui absensi"
+                    : "Konfirmasi bayar dan setujui"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!reason.trim()}
-                    className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium"
-                    onClick={reject}
-                  >
+                  <Button type="button" variant="outline" disabled={deciding || !reason.trim()} onClick={() => decide("REJECTED")} className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium">
                     Tolak
                   </Button>
                 </div>
 
-                {actionNotice ? (
-                  <Notice tone={actionNotice.tone}>{actionNotice.text}</Notice>
-                ) : null}
+                {actionNotice ?
+                  <div className="mt-3">
+                    <Notice tone={actionNotice.tone}>{actionNotice.text}</Notice>
+                  </div>
+                : null}
 
-                <p className="text-xs text-muted-foreground">
-                  {selected.kind === "attendance"
-                    ? "Admin dan waktu tercatat saat absensi disetujui."
-                    : selected.kind === "private-training"
-                      ? "Keputusan dan alasan penolakan tercatat; notifikasi in-app dikirim ke member (data contoh)."
-                      : selected.kind === "renewal"
-                        ? "Isi nominal dulu untuk menyetujui. Periode baru memakai bulan kalender mulai setelah tanggal akhir periode lama (Q2/Q3)."
-                        : "Isi nominal dulu untuk menyetujui. Nominal, admin, dan waktu tercatat di transaksi."}
-                </p>
+                <p className="text-xs text-muted-foreground">Admin, waktu, dan alasan tercatat di audit log. QR tidak bisa dipakai ulang setelah diverifikasi.</p>
               </div>
             </div>
           </>
-        ) : (
-          <>
-            <EmptyState
-              title="Belum ada data dipindai"
-              description="Pindai QR dengan kamera atau masukkan kode unik/nomor WhatsApp untuk melihat detail verifikasi."
-            />
-            {actionNotice ? (
-              <div className="mt-3">
-                <Notice tone={actionNotice.tone}>{actionNotice.text}</Notice>
-              </div>
-            ) : null}
-          </>
-        )}
+        }
       </DashboardCard>
+
+      <VerificationQueueSection />
 
       <PageBottomSpace />
 
-      <CameraQrScanner
-        open={cameraOpen}
-        onOpenChange={setCameraOpen}
-        onDetected={handleQrDetected}
-      />
+      <CameraQrScanner open={cameraOpen} onOpenChange={setCameraOpen} onDetected={handleQrDetected} />
     </section>
   );
 }
@@ -493,8 +300,8 @@ export function FccVerificationPage() {
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border/40 pb-2 last:border-0">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium break-words">{value}</dd>
     </div>
   );
 }

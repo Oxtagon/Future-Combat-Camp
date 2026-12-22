@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { KeyRound, Save, UserRound } from "lucide-react";
+import { KeyRound, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { adminProfile } from "@/lib/data/admin";
+import {
+  useAuthSession,
+  type SessionAccount,
+} from "@/components/fcc/auth/session-provider";
 import { Badge, DashboardCard } from "./ui";
 import {
   Field,
@@ -13,70 +16,43 @@ import {
   fieldClassName,
 } from "./page-ui";
 
-type NoticeState = { tone: "success" | "error"; message: string } | null;
+type NoticeState = { tone: "success" | "info" | "error"; message: string } | null;
 
 export function FccSettingsPage() {
-  const [name, setName] = useState<string>(adminProfile.name);
-  const [email, setEmail] = useState<string>(adminProfile.email);
-  const [profileNotice, setProfileNotice] = useState<NoticeState>(null);
+  const { account } = useAuthSession();
+  return (
+    <FccSettingsForm
+      key={account?.id ?? "memuat-akun"}
+      account={account}
+    />
+  );
+}
 
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+function FccSettingsForm({ account }: { account: SessionAccount | null }) {
+  const [profileNotice, setProfileNotice] = useState<NoticeState>(null);
   const [passwordNotice, setPasswordNotice] = useState<NoticeState>(null);
 
   function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (!name.trim() || !email.trim()) {
-      setProfileNotice({
-        tone: "error",
-        message: "Nama dan email/username wajib diisi.",
-      });
-      return;
-    }
-
     setProfileNotice({
-      tone: "success",
-      message: "Profil disimpan sebagai data contoh.",
+      tone: "info",
+      message: "Pengaturan profil dan kata sandi tidak tersedia (read-only).",
     });
   }
 
   function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordNotice({
-        tone: "error",
-        message: "Lengkapi semua kolom kata sandi.",
-      });
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordNotice({
-        tone: "error",
-        message: "Konfirmasi kata sandi belum sama dengan kata sandi baru.",
-      });
-      return;
-    }
-
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
     setPasswordNotice({
-      tone: "success",
-      message:
-        "Kata sandi contoh diperbarui. Autentikasi asli dibuat pada Fase 6.",
+      tone: "info",
+      message: "Pengaturan profil dan kata sandi tidak tersedia (read-only).",
     });
   }
 
+  const displayEmail = account?.email ?? account?.username ?? "—";
+
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
-      <PageHeader
-        title="Pengaturan"
-        subtitle="Profil admin dan kata sandi · data contoh"
-      />
+      <PageHeader title="Pengaturan" subtitle="Profil akun admin" />
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
@@ -87,7 +63,7 @@ export function FccSettingsPage() {
             <div className="min-w-0">
               <h3 className="text-lg font-medium">Profil admin</h3>
               <p className="text-xs text-muted-foreground">
-                Nama dan email/username akun.
+                Nama dan email/username akun (dari sesi, read-only).
               </p>
             </div>
           </div>
@@ -95,34 +71,31 @@ export function FccSettingsPage() {
           <form onSubmit={saveProfile} className="mt-5 grid gap-4">
             <Field label="Nama">
               <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
+                defaultValue={account?.name ?? ""}
+                disabled
                 className={fieldClassName}
                 autoComplete="name"
               />
             </Field>
             <Field label="Email / username">
               <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                defaultValue={displayEmail}
+                disabled
                 className={fieldClassName}
                 autoComplete="username"
               />
             </Field>
 
             {profileNotice ? (
-              <Notice tone={profileNotice.tone}>
-                {profileNotice.message}
-              </Notice>
+              <Notice tone={profileNotice.tone}>{profileNotice.message}</Notice>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Badge tone="dark">Role {adminProfile.role}</Badge>
-              <Button
-                type="submit"
-                className="h-11 rounded-full px-5 text-sm font-medium"
-              >
-                <Save className="size-4" />
+              <div className="flex flex-wrap gap-2">
+                <Badge tone="dark">Role {account?.role ?? "Admin"}</Badge>
+                <Badge tone="active">{account?.statusLabel ?? "Aktif"}</Badge>
+              </div>
+              <Button type="submit" disabled className="h-11 rounded-full px-5 text-sm font-medium opacity-50">
                 Simpan profil
               </Button>
             </div>
@@ -137,7 +110,7 @@ export function FccSettingsPage() {
             <div className="min-w-0">
               <h3 className="text-lg font-medium">Ganti kata sandi</h3>
               <p className="text-xs text-muted-foreground">
-                Hanya tampilan; kata sandi tidak disimpan.
+                Tidak tersedia (read-only).
               </p>
             </div>
           </div>
@@ -146,8 +119,7 @@ export function FccSettingsPage() {
             <Field label="Kata sandi saat ini">
               <input
                 type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
+                disabled
                 className={fieldClassName}
                 autoComplete="current-password"
               />
@@ -155,8 +127,7 @@ export function FccSettingsPage() {
             <Field label="Kata sandi baru">
               <input
                 type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
+                disabled
                 className={fieldClassName}
                 autoComplete="new-password"
               />
@@ -164,25 +135,18 @@ export function FccSettingsPage() {
             <Field label="Konfirmasi kata sandi baru">
               <input
                 type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                disabled
                 className={fieldClassName}
                 autoComplete="new-password"
               />
             </Field>
 
             {passwordNotice ? (
-              <Notice tone={passwordNotice.tone}>
-                {passwordNotice.message}
-              </Notice>
+              <Notice tone={passwordNotice.tone}>{passwordNotice.message}</Notice>
             ) : null}
 
             <div className="flex justify-end">
-              <Button
-                type="submit"
-                className="h-11 rounded-full px-5 text-sm font-medium"
-              >
-                <Save className="size-4" />
+              <Button type="submit" disabled className="h-11 rounded-full px-5 text-sm font-medium opacity-50">
                 Simpan kata sandi
               </Button>
             </div>

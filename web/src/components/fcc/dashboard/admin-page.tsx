@@ -5,44 +5,45 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuthSession } from "@/components/fcc/auth/session-provider";
 import { logoutAdmin } from "@/lib/auth/client";
-import { adminProfile } from "@/lib/data/admin";
 import { AvatarInitials, Badge, DashboardCard } from "./ui";
 import { PageBottomSpace, PageHeader } from "./page-ui";
 
-const profileRows = [
-  { label: "Email / username", value: adminProfile.email, icon: Mail },
-  { label: "Role", value: adminProfile.role, icon: ShieldCheck },
-];
-
 export function FccAdminPage() {
   const router = useRouter();
+  const { account } = useAuthSession();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const displayName = account?.name ?? "Memuat akun...";
+  const displayEmail = account?.email ?? account?.username ?? "—";
+  const displayRole = account?.role ?? "Admin";
+  const displayStatus = account?.statusLabel ?? "Aktif";
+  const initials = account?.initials ?? "AD";
+
+  const profileRows = [
+    { label: "Email / username", value: displayEmail, icon: Mail },
+    { label: "Role", value: displayRole, icon: ShieldCheck },
+  ];
 
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
-      <PageHeader
-        title="Admin"
-        subtitle="Profil akun admin · data contoh"
-      />
+      <PageHeader title="Admin" subtitle="Profil akun admin" />
 
       <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <AvatarInitials
-            initials={adminProfile.initials}
-            className="size-16 text-lg"
-          />
+          <AvatarInitials initials={initials} className="size-16 text-lg" />
           <div className="min-w-0 flex-1">
             <h3 className="text-2xl font-medium tracking-tight">
-              {adminProfile.name}
+              {displayName}
             </h3>
             <p className="mt-1 truncate text-sm text-muted-foreground">
-              {adminProfile.email}
+              {displayEmail}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge tone="dark">{adminProfile.role}</Badge>
-            <Badge tone="active">{adminProfile.status}</Badge>
+            <Badge tone="dark">{displayRole}</Badge>
+            <Badge tone="active">{displayStatus}</Badge>
           </div>
         </div>
 
@@ -94,8 +95,7 @@ export function FccAdminPage() {
         </div>
 
         <p className="mt-4 text-xs text-muted-foreground">
-          Sesi login Admin aktif lewat environment. Data profil masih contoh
-          sampai integrasi database Fase 6.
+          Sesi login Admin aktif dari database.
         </p>
       </DashboardCard>
 
