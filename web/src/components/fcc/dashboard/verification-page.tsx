@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CameraQrScanner } from "./camera-scanner";
 import { VerificationQueueSection } from "./verification-queue";
 import { formatDateLongId } from "@/lib/date";
+import { visitAmount } from "@/lib/member";
 import { cn } from "@/lib/utils";
 import { AvatarInitials, Badge, DashboardCard, EmptyState } from "./ui";
 import { Field, Notice, PageBottomSpace, PageHeader, fieldClassName } from "./page-ui";
@@ -37,7 +38,9 @@ type QrState = {
     id: string;
     status: string;
     name: string;
-    contact: string;
+    contact: string | null;
+    groupCount: number | null;
+    category: "UMUM" | "PELAJAR";
     class: { id: string; jenis: string };
   } | null;
   transaction: { id: string; amount: number; paymentMethod: string; status: string; confirmedAt: string } | null;
@@ -49,7 +52,6 @@ export function FccVerificationPage() {
   const [code, setCode] = useState("");
   const [searchNotice, setSearchNotice] = useState<NoticeState>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [nominal, setNominal] = useState("");
   const [reason, setReason] = useState("");
   const [actionNotice, setActionNotice] = useState<NoticeState>(null);
   const [selected, setSelected] = useState<QrState>(null);
@@ -57,7 +59,6 @@ export function FccVerificationPage() {
   const [deciding, setDeciding] = useState(false);
 
   function resetActionFields() {
-    setNominal("");
     setReason("");
     setActionNotice(null);
   }
@@ -106,16 +107,6 @@ export function FccVerificationPage() {
       return;
     }
     const body: Record<string, unknown> = { decision, reason: reason.trim() };
-    if (selected.token.type === "VISIT" && decision === "APPROVED") {
-      const value = Number(nominal);
-      if (!Number.isFinite(value) || value <= 0) {
-        setActionNotice({ tone: "error", text: "Isi nominal pembayaran lebih dari nol." });
-        return;
-      }
-      body.amount = value;
-      body.paymentMethod = "Tunai di camp";
-      body.category = "Visit";
-    }
     setDeciding(true);
     setActionNotice(null);
     try {
@@ -123,13 +114,12 @@ export function FccVerificationPage() {
       const notice: NoticeState = {
         tone: "success",
         text:
-          selected.token.type === "VISIT" ? "Visit disetujui dan tercatat di transaksi."
+          selected.token.type === "VISIT" ? "Visit disetujui dan otomatis tercatat di keuangan."
           : decision === "APPROVED" ? "Absensi disetujui."
           : "Absensi ditolak.",
       };
       setSelected(null);
       setCode("");
-      setNominal("");
       setReason("");
       setActionNotice(notice);
     } catch (err: unknown) {
@@ -145,7 +135,8 @@ export function FccVerificationPage() {
   const item = selected;
   const isVisit = item?.token.type === "VISIT";
   const isAttendance = item?.token.type === "ATTENDANCE";
-  const showNominal = isVisit;
+  const visitTotal =
+    item?.visit ? visitAmount(item.visit.category, item.visit.groupCount) : 0;
 
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
@@ -241,9 +232,21 @@ export function FccVerificationPage() {
                       <DetailRow label="Tanggal" value={formatDateLongId(new Date(item.attendance!.session.date))} />
                     </>
                   : <>
-                      <DetailRow label="Nama" value={item.visit!.name} />
-                      <DetailRow label="Kontak" value={item.visit!.contact} />
+                      <DetailRow label={item.visit!.groupCount != null ? "Nama Group" : "Nama"} value={item.visit!.name} />
+                      {item.visit!.groupCount != null ? (
+                        <DetailRow label="Jumlah orang" value={`${item.visit!.groupCount} orang`} />
+                      ) : (
+                        <DetailRow label="Kontak" value={item.visit!.contact ?? "—"} />
+                      )}
                       <DetailRow label="Kelas" value={item.visit!.class.jenis} />
+                      <DetailRow
+                        label="Kategori"
+                        value={item.visit!.category === "PELAJAR" ? "Pelajar" : item.visit!.category === "UMUM" ? "Umum" : item.visit!.category}
+                      />
+                      <DetailRow
+                        label="Nominal otomatis"
+                        value={`Rp ${visitTotal.toLocaleString("id-ID")}`}
+                      />
                       <DetailRow label="Status pembayaran" value={item.transaction ? "Lunas" : "Belum lunas"} />
                     </>
                   }
@@ -253,22 +256,22 @@ export function FccVerificationPage() {
               </div>
 
               <div className="min-w-0 space-y-3">
-                {showNominal && (
-                  <Field label="Nominal diterima (Rp)">
-                    <input type="number" min={0} value={nominal} onChange={(event) => setNominal(event.target.value)} placeholder="Diisi admin setelah pembayaran tunai diterima" className={fieldClassName} />
-                  </Field>
+                {isVisit && (
+                  <p className="text-xs text-muted-foreground">
+                    Nominal dihitung otomatis berdasarkan kategori dan jumlah orang, lalu disimpan ke keuangan saat visit disetujui. Metode: Tunai di camp.
+                  </p>
                 )}
                 <Field label="Alasan (wajib jika menolak)">
                   <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Contoh: data tidak lengkap" className={cn(fieldClassName, "h-auto py-3")} />
                 </Field>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button type="button" disabled={deciding || (showNominal && Number(nominal) <= 0)} onClick={() => decide("APPROVED")} className="h-12 flex-1 rounded-full text-sm font-medium">
+                  <Button type="button" disabled={deciding} onClick={() => decide("APPROVED")} className="h-12 flex-1 rounded-full text-sm font-medium">
                     {deciding ?
                       "Memproses..."
                     : isAttendance ?
                       "Setujui absensi"
-                    : "Konfirmasi bayar dan setujui"}
+                    : "Setujui visit"}
                   </Button>
                   <Button type="button" variant="outline" disabled={deciding || !reason.trim()} onClick={() => decide("REJECTED")} className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium">
                     Tolak

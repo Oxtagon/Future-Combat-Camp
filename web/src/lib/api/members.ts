@@ -7,6 +7,7 @@ import { ApiError } from "./errors";
 import { expireMemberPasses } from "./membership";
 import {
   optionalString,
+  parseDateOnlyValue,
   requiredCategory,
   requiredDateOnly,
   requiredDecision,
@@ -31,6 +32,7 @@ export const adminMemberSelect = {
   classId: true,
   registeredAt: true,
   status: true,
+  trainingSessions: true,
   class: { select: { id: true, jenis: true } },
   account: {
     select: { id: true, email: true, username: true, status: true },
@@ -121,6 +123,132 @@ export async function createMemberByAdmin(
     }
     throw error;
   }
+}
+
+export async function extendMemberMembership(
+  adminId: string,
+  memberId: string,
+  body: Record<string, unknown>,
+  now = new Date(),
+) {
+  const packageMonths = requiredInt(body.packageMonths, "Paket", { min: 1, max: 12 });
+  const amount = requiredInt(body.amount, "Nominal", { min: 1 });
+  const paymentMethod =
+    optionalString(body.paymentMethod, "Metode pembayaran", { max: 80 }) ??
+    "Tunai di camp";
+  const category =
+    optionalString(body.category, "Kategori transaksi", { max: 100 }) ??
+    "Perpanjangan Membership";
+
+  const result = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Member" WHERE "id" = ${memberId} FOR UPDATE
+    `;
+    if (locked.length === 0) throw new ApiError(404, "Member tidak ditemukan.");
+
+    const member = await tx.member.findUnique({
+      where: { id: memberId },
+      include: { memberships: { orderBy: { endDate: "desc" } } },
+    });
+    if (!member) throw new ApiError(404, "Member tidak ditemukan.");
+    if (member.status !== "APPROVED") {
+      throw new ApiError(409, "Member belum aktif. Setujui pendaftaran dulu di halaman Verifikasi.");
+    }
+
+    const today = startOfUtcDay(now);
+    const latest = member.memberships[0];
+    const start =
+      latest && startOfUtcDay(latest.endDate) >= today
+        ? addDays(startOfUtcDay(latest.endDate), 1)
+        : today;
+    const period = membershipPeriod(start, packageMonths);
+
+    const transaction = await tx.transaction.create({
+      data: {
+        type: "MEMBERSHIP",
+        referenceId: memberId,
+        category,
+        amount,
+        paymentMethod,
+        status: "PAID",
+        confirmedAt: now,
+      },
+    });
+    const membership = await tx.membership.create({
+      data: {
+        memberId,
+        startDate: period.startDate,
+        endDate: period.endDate,
+        status: "ACTIVE",
+      },
+    });
+    return { transaction, membership };
+  });
+
+  await tryRecordAuditLog({
+    actorType: "ADMIN",
+    actorId: adminId,
+    activity: "MEMBER_MEMBERSHIP_EXTENDED",
+    object: `member:${memberId}`,
+    after: {
+      membershipId: result.membership.id,
+      transactionId: result.transaction.id,
+      packageMonths,
+      amount,
+      startDate: parseDateOnlyValue(result.membership.startDate),
+      endDate: parseDateOnlyValue(result.membership.endDate),
+    },
+  });
+
+  return {
+    member: await getAdminMember(memberId),
+    membership: result.membership,
+    transaction: result.transaction,
+  };
+}
+
+export async function adjustMemberTrainingSessions(
+  adminId: string,
+  memberId: string,
+  body: Record<string, unknown>,
+) {
+  const delta = requiredInt(body.delta, "Perubahan sesi latihan", { min: -1000, max: 1000 });
+  if (delta === 0) {
+    throw new ApiError(422, "Perubahan sesi latihan tidak boleh nol.");
+  }
+
+  const member = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Member" WHERE "id" = ${memberId} FOR UPDATE
+    `;
+    if (locked.length === 0) throw new ApiError(404, "Member tidak ditemukan.");
+
+    const current = await tx.member.findUnique({
+      where: { id: memberId },
+      select: { trainingSessions: true },
+    });
+    if (!current) throw new ApiError(404, "Member tidak ditemukan.");
+    const next = current.trainingSessions + delta;
+    if (next < 0) {
+      throw new ApiError(409, "Sesi latihan tidak boleh kurang dari 0.");
+    }
+    return tx.member.update({
+      where: { id: memberId },
+      data: { trainingSessions: next },
+      select: adminMemberSelect,
+    });
+  });
+
+  await tryRecordAuditLog({
+    actorType: "ADMIN",
+    actorId: adminId,
+    activity: "MEMBER_TRAINING_SESSIONS_ADJUSTED",
+    object: `member:${memberId}`,
+    before: { trainingSessions: member.trainingSessions - delta },
+    after: { trainingSessions: member.trainingSessions, delta },
+  });
+
+  return member;
 }
 
 export async function listAdminMembers(filters: {

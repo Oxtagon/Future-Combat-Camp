@@ -93,6 +93,7 @@ model Member {
   class           Class           @relation(fields: [classId], references: [id], onDelete: Restrict)
   registeredAt    DateTime        @default(now()) @db.Date
   status          ApprovalStatus  @default(PENDING)
+  trainingSessions Int            @default(0)
   account         User?
   memberships     Membership[]
   renewals        Renewal[]
@@ -254,16 +255,17 @@ model Notification {
 }
 
 model Visit {
-  id        String         @id @default(cuid())
-  name      String
-  contact   String
-  birthDate DateTime       @db.Date
-  gender    String
-  classId   String
-  class     Class          @relation(fields: [classId], references: [id], onDelete: Restrict)
-  category  MemberCategory
-  createdAt DateTime       @default(now())
-  status    VisitStatus    @default(PENDING)
+  id         String         @id @default(cuid())
+  name       String
+  contact    String?
+  birthDate  DateTime?      @db.Date
+  gender     String?
+  groupCount Int?
+  classId    String
+  class      Class          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  category   MemberCategory
+  createdAt  DateTime       @default(now())
+  status     VisitStatus    @default(PENDING)
 
   @@index([classId])
 }

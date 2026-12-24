@@ -8,7 +8,9 @@ import {
   requiredCategory,
   requiredDateOnly,
   requiredEmail,
+  requiredEnum,
   requiredGender,
+  requiredInt,
   requiredPassword,
   requiredPhone,
   requiredString,
@@ -28,9 +30,10 @@ export type RegistrationInput = {
 
 export type VisitInput = {
   name: string;
-  contact: string;
-  birthDate: Date;
-  gender: string;
+  contact: string | null;
+  birthDate: Date | null;
+  gender: string | null;
+  groupCount: number | null;
   classId: string;
   category: "UMUM" | "PELAJAR";
 };
@@ -63,14 +66,25 @@ export function validateRegistrationInput(body: Record<string, unknown>): Regist
 }
 
 export function validateVisitInput(body: Record<string, unknown>): VisitInput {
+  const visitorType =
+    body.visitorType === undefined || body.visitorType === null || body.visitorType === ""
+      ? "self"
+      : requiredEnum(body.visitorType, "Tipe visitor", ["self", "group"] as const);
+  const classId = requiredString(body.classId, "Kelas", { max: 100 });
+  const category = requiredCategory(body.category);
+
+  if (visitorType === "group") {
+    const name = requiredString(body.name, "Nama instansi atau group", { min: 2, max: 120 });
+    const groupCount = requiredInt(body.groupCount, "Jumlah orang", { min: 2, max: 1000 });
+    return { name, contact: null, birthDate: null, gender: null, groupCount, classId, category };
+  }
+
   const name = requiredString(body.name, "Nama", { min: 2, max: 120 });
   const contact = requiredPhone(body.contact ?? body.phone);
   const birthDate = requiredDateOnly(body.birthDate, "Tanggal lahir");
   assertNotFutureDate(birthDate, "Tanggal lahir");
   const gender = requiredGender(body.gender);
-  const classId = requiredString(body.classId, "Kelas", { max: 100 });
-  const category = requiredCategory(body.category);
-  return { name, contact, birthDate, gender, classId, category };
+  return { name, contact, birthDate, gender, groupCount: null, classId, category };
 }
 
 export async function listActiveClasses() {
@@ -188,6 +202,7 @@ export async function createVisitAndQr(
         contact: input.contact,
         birthDate: input.birthDate,
         gender: input.gender,
+        groupCount: input.groupCount,
         classId: input.classId,
         category: input.category,
         status: "PENDING",
@@ -226,6 +241,9 @@ export async function getVisitStatus(id: string, now = new Date()) {
     select: {
       id: true,
       name: true,
+      contact: true,
+      groupCount: true,
+      category: true,
       status: true,
       createdAt: true,
       class: { select: { id: true, jenis: true } },

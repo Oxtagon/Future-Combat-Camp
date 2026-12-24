@@ -1,13 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { visitAmount } from "@/lib/member";
 import { ApiError } from "./errors";
 import { assertActiveMembership } from "./membership";
-import {
-  optionalString,
-  requiredDecision,
-  requiredInt,
-  requiredString,
-} from "./validation";
+import { optionalString, requiredDecision, requiredString } from "./validation";
 
 type QrRow = Prisma.QrTokenGetPayload<Record<string, never>>;
 
@@ -112,12 +108,6 @@ export async function decideQr(
   const token = requiredString(rawToken, "Token QR", { max: 200 });
   const decision = requiredDecision(body.decision);
   const reason = optionalString(body.reason, "Alasan", { max: 500 });
-  const amount =
-    body.amount === undefined || body.amount === null || body.amount === ""
-      ? null
-      : requiredInt(body.amount, "Nominal", { min: 1 });
-  const paymentMethod = optionalString(body.paymentMethod, "Metode pembayaran", { max: 80 });
-  const category = optionalString(body.category, "Kategori transaksi", { max: 100 });
 
   const outcome = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -233,16 +223,15 @@ export async function decideQr(
     if (visit.status !== "PENDING") {
       throw new ApiError(409, "Visit ini sudah diputuskan.");
     }
-    if (amount === null) throw new ApiError(422, "Nominal wajib diisi.");
-    if (!paymentMethod) throw new ApiError(422, "Metode pembayaran wajib diisi.");
+    const amount = visitAmount(visit.category, visit.groupCount);
 
     const transaction = await tx.transaction.create({
       data: {
         type: "VISIT",
         referenceId: visit.id,
-        category: category ?? "Visit",
+        category: "Visit",
         amount,
-        paymentMethod,
+        paymentMethod: "Tunai di camp",
         status: "PAID",
         confirmedAt: now,
       },
@@ -260,6 +249,7 @@ export async function decideQr(
           status: "APPROVED",
           transactionId: transaction.id,
           amount: transaction.amount,
+          groupCount: visit.groupCount,
           paymentMethod: transaction.paymentMethod,
         },
       },

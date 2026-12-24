@@ -363,6 +363,23 @@ export const MEMBERSHIP_MONTHLY_RATES: Record<MemberCategory, number> = {
   PELAJAR: 250_000,
 };
 
+// Q18/QD110: Visit Umum Rp 40.000, Pelajar Rp 25.000; group dikali jumlah orang.
+export const VISIT_RATES: Record<MemberCategory, number> = {
+  UMUM: 40_000,
+  PELAJAR: 25_000,
+};
+
+export function visitAmount(
+  category: MemberCategory,
+  groupCount: number | null | undefined,
+): number {
+  return VISIT_RATES[category] * Math.max(1, groupCount ?? 1);
+}
+
+export function renewalAmount(category: MemberCategory, packageMonths: number): number {
+  return MEMBERSHIP_MONTHLY_RATES[category] * packageMonths;
+}
+
 export function membershipPackageOptions(
   category: MemberCategory,
 ): MembershipPackageOption[] {

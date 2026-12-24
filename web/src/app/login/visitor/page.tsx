@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Barcode } from "lucide-react";
+import { Barcode, User, Users } from "lucide-react";
 import { PublicPageShell, PublicToast } from "@/components/fcc/user/public-shell";
 import { PublicDateField, PublicField, PublicFormPage, PublicInput, PublicSelect, PublicSubmitButton } from "@/components/fcc/user/public-form";
 import {
@@ -9,8 +9,10 @@ import {
   type VisitorQrData,
   type VisitorQrDetails,
 } from "@/components/fcc/user/visitor-qr-sheet";
+import { cn } from "@/lib/utils";
 
 type ClassOption = { id: string; jenis: string };
+type VisitorMode = "self" | "group";
 
 const emptyVisitor: VisitorQrDetails = {
   name: "",
@@ -19,7 +21,13 @@ const emptyVisitor: VisitorQrDetails = {
   category: "",
 };
 
+const modeOptions = [
+  { value: "self", label: "Sendiri", icon: User },
+  { value: "group", label: "Group", icon: Users },
+] as const;
+
 export default function VisitorPage() {
+  const [mode, setMode] = useState<VisitorMode>("self");
   const [birthDate, setBirthDate] = useState("");
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
@@ -47,28 +55,46 @@ export default function VisitorPage() {
     };
   }, []);
 
+  const switchMode = (next: VisitorMode) => {
+    if (next === mode) return;
+    setMode(next);
+    setBirthDate("");
+    setNotice(null);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setNotice(null);
     const data = new FormData(event.currentTarget);
-    const name = String(data.get("name") ?? "");
+    const name = String(data.get("name") ?? "").trim();
     const phone = String(data.get("phone") ?? "");
     const classId = String(data.get("class") ?? "");
     const category = String(data.get("category") ?? "");
 
     setSubmitting(true);
     try {
+      const body =
+        mode === "group"
+          ? {
+              visitorType: "group",
+              name,
+              groupCount: Number(data.get("groupCount") ?? 0),
+              classId,
+              category,
+            }
+          : {
+              visitorType: "self",
+              name,
+              contact: phone,
+              birthDate,
+              gender: String(data.get("gender") ?? ""),
+              classId,
+              category,
+            };
       const response = await fetch("/api/public/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          contact: phone,
-          birthDate,
-          gender: String(data.get("gender") ?? ""),
-          classId,
-          category,
-        }),
+        body: JSON.stringify(body),
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
@@ -78,9 +104,10 @@ export default function VisitorPage() {
 
       setVisitor({
         name,
-        phone,
+        phone: mode === "self" ? phone : undefined,
         className: payload.data.visit.class.jenis,
         category: payload.data.visit.category,
+        groupCount: payload.data.visit.groupCount ?? undefined,
       });
       setQr({
         token: payload.data.qr.token,
@@ -98,33 +125,71 @@ export default function VisitorPage() {
   return (
     <PublicPageShell>
       <PublicFormPage title="Form Visitor" topClassName="mt-[52px]" backHref="/login">
-        <form className="space-y-2.5" onSubmit={handleSubmit}>
-          <PublicField label="Nama Lengkap" htmlFor="visitor-name" required>
-            <PublicInput id="visitor-name" name="name" autoComplete="name" placeholder="Karina Widyadhari" required />
-          </PublicField>
+        <div className="mb-3 grid grid-cols-2 gap-2.5" role="group" aria-label="Tipe visitor">
+          {modeOptions.map((option) => {
+            const Icon = option.icon;
+            const active = mode === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => switchMode(option.value)}
+                className={cn(
+                  "flex h-[41px] items-center justify-center gap-2 rounded-full border text-[13px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                  active
+                    ? "border-white bg-white text-[#211c32] shadow-[0_8px_20px_rgba(15,12,40,0.18)]"
+                    : "border-white/50 bg-white/15 text-white backdrop-blur-md hover:bg-white/25",
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
 
-          <PublicField label="Nomor Telepon" htmlFor="visitor-phone" required>
-            <PublicInput id="visitor-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="08123******" required />
-          </PublicField>
+        <form key={mode} className="space-y-2.5" onSubmit={handleSubmit}>
+          {mode === "self" ? (
+            <>
+              <PublicField label="Nama Lengkap" htmlFor="visitor-name" required>
+                <PublicInput id="visitor-name" name="name" autoComplete="name" placeholder="Karina Widyadhari" required />
+              </PublicField>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <PublicField label="Umur" htmlFor="visitor-birth-date" required>
-              <PublicDateField id="visitor-birth-date" value={birthDate} onChange={setBirthDate} />
-            </PublicField>
+              <PublicField label="Nomor Telepon" htmlFor="visitor-phone" required>
+                <PublicInput id="visitor-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="08123******" required />
+              </PublicField>
 
-            <PublicField label="Jenis Kelamin" htmlFor="visitor-gender" required>
-              <PublicSelect id="visitor-gender" name="gender" required defaultValue="">
-                <option value="" disabled>
-                  Jenis kelamin
-                </option>
-                <option value="laki-laki">Laki-laki</option>
-                <option value="perempuan">Perempuan</option>
-              </PublicSelect>
-            </PublicField>
-          </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <PublicField label="Umur" htmlFor="visitor-birth-date" required>
+                  <PublicDateField id="visitor-birth-date" value={birthDate} onChange={setBirthDate} />
+                </PublicField>
 
-          <PublicField label="Kelas" htmlFor="visitor-class" required>
-            <PublicSelect id="visitor-class" name="class" required defaultValue="">
+                <PublicField label="Jenis Kelamin" htmlFor="visitor-gender" required>
+                  <PublicSelect id="visitor-gender" name="gender" required defaultValue="">
+                    <option value="" disabled>
+                      Jenis kelamin
+                    </option>
+                    <option value="laki-laki">Laki-laki</option>
+                    <option value="perempuan">Perempuan</option>
+                  </PublicSelect>
+                </PublicField>
+              </div>
+            </>
+          ) : (
+            <>
+              <PublicField label="Nama Instansi atau Group" htmlFor="visitor-group-name" required>
+                <PublicInput id="visitor-group-name" name="name" placeholder="Contoh: SMK Negeri 1" required />
+              </PublicField>
+
+              <PublicField label="Jumlah Orang" htmlFor="visitor-group-count" required>
+                <PublicInput id="visitor-group-count" name="groupCount" type="number" min={2} max={1000} inputMode="numeric" placeholder="Contoh: 10" required />
+              </PublicField>
+            </>
+          )}
+
+          <PublicField label="Kelas" htmlFor={mode === "group" ? "visitor-group-class" : "visitor-class"} required>
+            <PublicSelect id={mode === "group" ? "visitor-group-class" : "visitor-class"} name="class" required defaultValue="">
               <option value="" disabled>
                 {classes.length === 0 ? "Memuat kelas..." : "Pilih Kelas"}
               </option>
@@ -136,8 +201,8 @@ export default function VisitorPage() {
             </PublicSelect>
           </PublicField>
 
-          <PublicField label="Kategori" htmlFor="visitor-category" required>
-            <PublicSelect id="visitor-category" name="category" required defaultValue="">
+          <PublicField label="Kategori" htmlFor={mode === "group" ? "visitor-group-category" : "visitor-category"} required>
+            <PublicSelect id={mode === "group" ? "visitor-group-category" : "visitor-category"} name="category" required defaultValue="">
               <option value="" disabled>
                 Pilih Kategori
               </option>

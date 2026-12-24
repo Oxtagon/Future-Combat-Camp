@@ -256,6 +256,38 @@ test("Visit membuat QR acak 15 menit tanpa kuota 20", async () => {
     publicApi.createVisitAndQr({ ...base, contact: "abc" }, now),
     (error: unknown) => (error as { status?: number }).status === 422,
   );
+
+  const group = await publicApi.createVisitAndQr(
+    {
+      visitorType: "group",
+      name: "SMA Group Test",
+      groupCount: 12,
+      classId: classRow.id,
+      category: "pelajar",
+    },
+    now,
+  );
+  visitIds.push(group.visit.id);
+  assert.equal(group.visit.groupCount, 12);
+  assert.equal(group.visit.contact, null);
+  assert.equal(group.visit.birthDate, null);
+  assert.equal(group.visit.gender, null);
+  assert.equal(group.visit.category, "PELAJAR");
+  assert.match(group.qr.token, /^VIS-/);
+
+  await assert.rejects(
+    publicApi.createVisitAndQr(
+      {
+        visitorType: "group",
+        name: "SMA Group Test",
+        groupCount: 1,
+        classId: classRow.id,
+        category: "pelajar",
+      },
+      now,
+    ),
+    (error: unknown) => (error as { status?: number }).status === 422,
+  );
 });
 
 test("kuota sesi aman permintaan bersamaan dan dilepas saat QR ditolak", async () => {
@@ -343,16 +375,17 @@ test("persetujuan QR absensi dan visit idempoten serta QR sekali pakai", async (
   visitIds.push(visit.visit.id);
   const visitFirst = await verificationApi.decideQr(
     visit.qr.token,
-    { decision: "APPROVED", amount: 75000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
     testAdmin.id,
   );
   assert.equal(visitFirst.idempotent, false);
   assert.equal(visitFirst.visit?.status, "APPROVED");
-  assert.equal(visitFirst.transaction?.amount, 75000);
+  assert.equal(visitFirst.transaction?.amount, 40000);
+  assert.equal(visitFirst.transaction?.paymentMethod, "Tunai di camp");
 
   const visitSecond = await verificationApi.decideQr(
     visit.qr.token,
-    { decision: "APPROVED", amount: 75000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
     testAdmin.id,
   );
   assert.equal(visitSecond.idempotent, true);
@@ -361,10 +394,25 @@ test("persetujuan QR absensi dan visit idempoten serta QR sekali pakai", async (
   });
   assert.equal(transactions, 1);
 
+  const groupVisit = await publicApi.createVisitAndQr({
+    visitorType: "group",
+    name: "Group Pelajar Test",
+    groupCount: 4,
+    classId: classRow.id,
+    category: "pelajar",
+  });
+  visitIds.push(groupVisit.visit.id);
+  const groupFirst = await verificationApi.decideQr(
+    groupVisit.qr.token,
+    { decision: "APPROVED" },
+    testAdmin.id,
+  );
+  assert.equal(groupFirst.transaction?.amount, 100000);
+
   await assert.rejects(
     verificationApi.decideQr(
       "VIS-tidak-ada",
-      { decision: "APPROVED", amount: 10000, paymentMethod: "Tunai di camp" },
+      { decision: "APPROVED" },
       testAdmin.id,
     ),
     (error: unknown) => (error as { status?: number }).status === 404,
@@ -385,7 +433,7 @@ test("persetujuan QR absensi dan visit idempoten serta QR sekali pakai", async (
   await assert.rejects(
     verificationApi.decideQr(
       expiredVisit.qr.token,
-      { decision: "APPROVED", amount: 10000, paymentMethod: "Tunai di camp" },
+      { decision: "APPROVED" },
       testAdmin.id,
     ),
     (error: unknown) => (error as { status?: number }).status === 410,
@@ -472,20 +520,25 @@ test("persetujuan Member, perpanjangan, dan Private Training idempoten", async (
   const renewed = await requestsApi.decideRenewal(
     testAdmin.id,
     renewal.renewal.id,
-    { decision: "APPROVED", amount: 350000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
   );
   assert.equal(renewed.idempotent, false);
   assert.equal(renewed.renewal.status, "APPROVED");
   const renewedAgain = await requestsApi.decideRenewal(
     testAdmin.id,
     renewal.renewal.id,
-    { decision: "APPROVED", amount: 350000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
   );
   assert.equal(renewedAgain.idempotent, true);
   assert.equal(
     await prisma.transaction.count({ where: { type: "MEMBERSHIP", referenceId: renewal.renewal.id } }),
     1,
   );
+  const renewalTransactions = await prisma.transaction.findMany({
+    where: { type: "MEMBERSHIP", referenceId: renewal.renewal.id },
+  });
+  assert.equal(renewalTransactions[0]?.amount, 350000);
+  assert.equal(renewalTransactions[0]?.paymentMethod, "Tunai di camp");
   const memberships = await prisma.membership.findMany({
     where: { memberId: created.id },
     orderBy: { startDate: "asc" },

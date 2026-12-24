@@ -14,9 +14,10 @@ import {
 
 export type VisitorQrDetails = {
   name: string;
-  phone: string;
+  phone?: string;
   className: string;
   category: string;
+  groupCount?: number | null;
 };
 
 export type VisitorQrData = {
@@ -107,7 +108,10 @@ export function VisitorQrSheet({
             <p className="mt-1 text-sm text-[#6d7994]">
               {details.className} · {CATEGORY_LABEL[details.category.toUpperCase()] ?? details.category}
             </p>
-            <p className="mt-1 text-xs text-[#7d88a0]">{details.phone}</p>
+            {details.groupCount != null ? (
+              <p className="mt-1 text-xs font-semibold text-[#58688b]">Group · {details.groupCount} orang</p>
+            ) : null}
+            {details.phone ? <p className="mt-1 text-xs text-[#7d88a0]">{details.phone}</p> : null}
             <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
               {token}
             </p>

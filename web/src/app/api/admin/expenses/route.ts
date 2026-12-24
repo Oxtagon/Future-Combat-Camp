@@ -4,11 +4,12 @@ import { ApiError } from "@/lib/api/errors";
 import { createExpense, listExpenses } from "@/lib/api/finance";
 
 function parseFormBody(form: FormData): Record<string, unknown> {
+  const rawAmount = form.get("amount");
   return {
     date: form.get("date"),
     category: form.get("category"),
     description: form.get("description"),
-    amount: form.get("amount"),
+    amount: typeof rawAmount === "string" && rawAmount.trim() !== "" ? Number(rawAmount) : rawAmount,
   };
 }
 

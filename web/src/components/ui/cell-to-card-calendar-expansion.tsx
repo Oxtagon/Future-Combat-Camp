@@ -23,7 +23,7 @@ export type CalendarEventStatus =
   | "absent"
   | "not-started";
 
-export type CalendarEventAccent = "boxing" | "muay-thai" | "mixed";
+export type CalendarEventAccent = "boxing" | "muay-thai" | "mixed" | "holiday";
 
 export type CellToCardLegendTone = CalendarEventStatus;
 
@@ -55,6 +55,8 @@ export type CellToCardCalendarExpansionProps = {
   /** Optional accent per day for dates without an event, such as the default weekly schedule. */
   dayAccents?: Record<number, CalendarEventAccent>;
   events: CellToCardCalendarEvent[];
+  /** Makes dates without an event clickable and calls this with the day of month. */
+  onEmptyDateClick?: (date: number) => void;
   eyebrow?: string;
   legend?: CellToCardLegendItem[];
   legendPosition?: "top" | "bottom";
@@ -94,6 +96,7 @@ export function CellToCardCalendarExpansion({
   today,
   dayAccents,
   events,
+  onEmptyDateClick,
   eyebrow = "Jadwal latihan",
   legend = DEFAULT_LEGEND,
   legendPosition = "top",
@@ -337,6 +340,19 @@ export function CellToCardCalendarExpansion({
             );
 
             if (!event) {
+              if (onEmptyDateClick) {
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    className={cn(cellClass, "is-clickable")}
+                    onClick={() => onEmptyDateClick(day)}
+                    aria-label={`${formatDate(year, month, day)}, ${accent === "holiday" ? "libur" : "tidak ada sesi"}`}
+                  >
+                    <span className="fcc-cal-day">{day}</span>
+                  </button>
+                );
+              }
               return (
                 <div key={day} className={cellClass}>
                   <span className="fcc-cal-day">{day}</span>
@@ -350,7 +366,7 @@ export function CellToCardCalendarExpansion({
               <button
                 key={day}
                 type="button"
-                className={cellClass}
+                className={cn(cellClass, "is-clickable")}
                 onClick={(clickEvent) => openCard(clickEvent.currentTarget, event)}
                 aria-label={`${event.title}, ${dateLabel}, ${event.badge}`}
                 aria-haspopup="dialog"
@@ -598,13 +614,16 @@ const CSS = `
     background: #eef3ff;
     border-color: #dbe4fb;
   }
-  .fcc-cal-cell.has-event:hover {
+  .fcc-cal-cell.is-clickable {
+    cursor: pointer;
+  }
+  .fcc-cal-cell.is-clickable:hover {
     transform: scale(1.06);
     z-index: 5;
     border-color: #b9c9f8;
     box-shadow: 0 10px 20px rgba(32, 70, 233, 0.12);
   }
-  .fcc-cal-cell.has-event:focus-visible {
+  .fcc-cal-cell.is-clickable:focus-visible {
     outline: 2px solid #2046e9;
     outline-offset: 2px;
   }
@@ -653,6 +672,7 @@ const CSS = `
   .fcc-cal-legend-dot.is-accent-boxing { background: #dc2626; }
   .fcc-cal-legend-dot.is-accent-muay-thai { background: #2563eb; }
   .fcc-cal-legend-dot.is-accent-mixed { background: #7c3aed; }
+  .fcc-cal-legend-dot.is-accent-holiday { background: #94a3b8; }
 
   .fcc-cal-cell.is-accent-boxing {
     background: #fef2f2;
@@ -675,21 +695,21 @@ const CSS = `
   .fcc-cal-cell.has-event.is-accent-boxing .fcc-cal-dot { background: #dc2626; }
   .fcc-cal-cell.has-event.is-accent-muay-thai .fcc-cal-dot { background: #2563eb; }
   .fcc-cal-cell.has-event.is-accent-mixed .fcc-cal-dot { background: #7c3aed; }
-  .fcc-cal-cell.has-event.is-accent-boxing:hover {
+  .fcc-cal-cell.is-clickable.is-accent-boxing:hover {
     border-color: #fca5a5;
     box-shadow: 0 10px 20px rgba(220, 38, 38, 0.14);
   }
-  .fcc-cal-cell.has-event.is-accent-muay-thai:hover {
+  .fcc-cal-cell.is-clickable.is-accent-muay-thai:hover {
     border-color: #93c5fd;
     box-shadow: 0 10px 20px rgba(37, 99, 235, 0.14);
   }
-  .fcc-cal-cell.has-event.is-accent-mixed:hover {
+  .fcc-cal-cell.is-clickable.is-accent-mixed:hover {
     border-color: #c4b5fd;
     box-shadow: 0 10px 20px rgba(124, 58, 237, 0.14);
   }
-  .fcc-cal-cell.has-event.is-accent-boxing:focus-visible { outline-color: #dc2626; }
-  .fcc-cal-cell.has-event.is-accent-muay-thai:focus-visible { outline-color: #2563eb; }
-  .fcc-cal-cell.has-event.is-accent-mixed:focus-visible { outline-color: #7c3aed; }
+  .fcc-cal-cell.is-clickable.is-accent-boxing:focus-visible { outline-color: #dc2626; }
+  .fcc-cal-cell.is-clickable.is-accent-muay-thai:focus-visible { outline-color: #2563eb; }
+  .fcc-cal-cell.is-clickable.is-accent-mixed:focus-visible { outline-color: #7c3aed; }
   .fcc-cal-cell.is-today.is-accent-boxing {
     border-color: #dc2626;
     box-shadow: inset 0 0 0 1px #dc2626;
@@ -701,6 +721,23 @@ const CSS = `
   .fcc-cal-cell.is-today.is-accent-mixed {
     border-color: #7c3aed;
     box-shadow: inset 0 0 0 1px #7c3aed;
+  }
+
+  .fcc-cal-cell.is-accent-holiday {
+    background: #f1f2f4;
+    border-color: #d9dde3;
+  }
+  .fcc-cal-cell.is-accent-holiday .fcc-cal-icon,
+  .fcc-cal-cell.is-accent-holiday .fcc-cal-day { color: #64748b; }
+  .fcc-cal-cell.has-event.is-accent-holiday .fcc-cal-dot { background: #94a3b8; }
+  .fcc-cal-cell.is-clickable.is-accent-holiday:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 10px 20px rgba(100, 116, 139, 0.14);
+  }
+  .fcc-cal-cell.is-clickable.is-accent-holiday:focus-visible { outline-color: #64748b; }
+  .fcc-cal-cell.is-today.is-accent-holiday {
+    border-color: #64748b;
+    box-shadow: inset 0 0 0 1px #64748b;
   }
 
   @keyframes fccCalFadeScale {
@@ -847,6 +884,10 @@ const CSS = `
     background: #ede9fe;
     color: #7c3aed;
   }
+  .fcc-cal-expanded[data-accent="holiday"] .fcc-cal-expanded-icon {
+    background: #e2e8f0;
+    color: #64748b;
+  }
   .fcc-cal-expanded[data-accent="boxing"] .fcc-cal-badge {
     background: #fee2e2;
     color: #b91c1c;
@@ -858,6 +899,10 @@ const CSS = `
   .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-badge {
     background: #ede9fe;
     color: #6d28d9;
+  }
+  .fcc-cal-expanded[data-accent="holiday"] .fcc-cal-badge {
+    background: #e2e8f0;
+    color: #475569;
   }
   .fcc-cal-week {
     color: #8490a8;
@@ -901,6 +946,11 @@ const CSS = `
     box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);
   }
   .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-action:hover { background: #6d28d9; }
+  .fcc-cal-expanded[data-accent="holiday"] .fcc-cal-action {
+    background: #64748b;
+    box-shadow: 0 8px 18px rgba(100, 116, 139, 0.22);
+  }
+  .fcc-cal-expanded[data-accent="holiday"] .fcc-cal-action:hover { background: #475569; }
   .fcc-cal-action:active { transform: translateY(1px); }
 
   @media (max-width: 360px) {

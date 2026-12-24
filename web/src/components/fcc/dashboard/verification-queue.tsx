@@ -11,6 +11,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatDateId } from "@/lib/date";
+import { renewalAmount } from "@/lib/member";
 import { apiGet, apiPatchJson } from "@/lib/dashboard-client";
 import { AvatarInitials, Badge, DashboardCard, EmptyState, ErrorState } from "./ui";
 import { Field, Notice, fieldClassName } from "./page-ui";
@@ -33,7 +34,7 @@ type PendingRenewal = {
   packageMonths: number;
   status: string;
   submittedAt: string;
-  member: { id: string; name: string; email: string | null };
+  member: { id: string; name: string; email: string | null; category: "UMUM" | "PELAJAR" };
   class: { id: string; jenis: string };
 };
 
@@ -151,7 +152,7 @@ export function VerificationQueueSection() {
 
   async function decide(decision: "APPROVED" | "REJECTED") {
     if (!selected || busy) return;
-    const needsPayment = selected.kind !== "private-training";
+    const needsPayment = selected.kind === "registration";
     const value = Number(nominal);
 
     if (decision === "APPROVED" && needsPayment && (!Number.isFinite(value) || value <= 0)) {
@@ -200,7 +201,11 @@ export function VerificationQueueSection() {
   }
 
   const total = registrations.length + renewals.length + trainings.length;
-  const needsPayment = selected?.kind !== "private-training";
+  const needsPayment = selected?.kind === "registration";
+  const renewalTotal =
+    selected?.kind === "renewal"
+      ? renewalAmount(selected.item.member.category, selected.item.packageMonths)
+      : 0;
 
   return (
     <>
@@ -354,6 +359,15 @@ export function VerificationQueueSection() {
               </dl>
 
               <div className="mt-4 space-y-3">
+                {selected.kind === "renewal" ? (
+                  <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
+                    Nominal otomatis:{" "}
+                    <span className="font-medium text-foreground">
+                      Rp {renewalTotal.toLocaleString("id-ID")}
+                    </span>{" "}
+                    · Tunai di camp. Keuangan dan masa aktif member diperbarui saat disetujui.
+                  </p>
+                ) : null}
                 {needsPayment ? (
                   <>
                     <Field label="Nominal diterima (Rp)">

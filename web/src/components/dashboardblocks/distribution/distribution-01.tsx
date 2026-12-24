@@ -294,14 +294,13 @@ const Distribution1 = (props: Distribution1Props) => {
                       }}
                       cursor={chartBarCursor}
                     />
-                    {series.map((item, index) => (
+                    {series.map((item) => (
                       <Bar
                         key={item.key}
                         dataKey={item.key}
                         fill={item.color}
                         name={item.label}
-                        radius={index === series.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                        stackId='attendance'
+                        radius={[4, 4, 0, 0]}
                       />
                     ))}
                   </BarChart>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CellToCardCalendarExpansion, type CellToCardCalendarEvent, type CellToCardLegendItem, type CalendarEventAccent, type CalendarEventStatus } from "@/components/ui/cell-to-card-calendar-expansion";
 import { apiPostJson } from "@/lib/dashboard-client";
-import { addDaysIso, formatDateId, formatDateLongId, parseIsoDate } from "@/lib/date";
+import { addDaysIso, formatDateId, formatDateLongId, parseIsoDate, toIsoDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { DashboardCard } from "./ui";
 import { Field, Notice, SelectField, fieldClassName } from "./page-ui";
@@ -61,12 +61,14 @@ const ACCENT_COLOR: Record<CalendarEventAccent, string> = {
   boxing: "#dc2626",
   "muay-thai": "#2563eb",
   mixed: "#7c3aed",
+  holiday: "#64748b",
 };
 
 const CALENDAR_LEGEND: CellToCardLegendItem[] = [
   { label: "Boxing", accent: "boxing" },
   { label: "Muay Thai", accent: "muay-thai" },
-  { label: "Campuran / pindah", accent: "mixed" },
+  { label: "Campuran", accent: "mixed" },
+  { label: "Libur (Minggu)", accent: "holiday" },
 ];
 
 function classAccentKey(jenis: string): "boxing" | "muay-thai" | null {
@@ -78,7 +80,8 @@ function classAccentKey(jenis: string): "boxing" | "muay-thai" | null {
 
 function defaultAccentForDate(date: Date): CalendarEventAccent {
   const weekday = date.getDay();
-  return weekday === 2 || weekday === 4 || weekday === 6 ? "muay-thai" : "boxing";
+  if (weekday === 0) return "holiday";
+  return weekday % 2 === 1 ? "muay-thai" : "boxing";
 }
 
 function classColor(jenis: string) {
@@ -267,7 +270,8 @@ export function FccScheduleHandler({ classes, sessions, changes, todayIso, onRef
     const keys = new Set(ordered.map((session) => classAccentKey(session.class.jenis)).filter((key): key is "boxing" | "muay-thai" => key !== null));
     const hasChange = ordered.some((session) => changeByOriginal.has(session.id) || changeByReplacement.has(session.id));
     const accent: CalendarEventAccent =
-      hasChange || classNames.length > 1 ? "mixed"
+      date.getDay() === 0 ? "holiday"
+      : hasChange || classNames.length > 1 ? "mixed"
       : keys.size === 1 ? Array.from(keys)[0]
       : defaultAccentForDate(date);
     const status: CalendarEventStatus =
@@ -315,9 +319,11 @@ export function FccScheduleHandler({ classes, sessions, changes, todayIso, onRef
 
   return (
     <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-xl font-medium">Penanganan jadwal</h3>
-        <p className="text-sm text-muted-foreground">Klik tanggal berwarna pada kalender untuk menandai sesi Libur atau memindahkannya.</p>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#dc2626] via-[#7c3aed] to-[#2563eb] text-white shadow-[0_8px_20px_rgba(124,58,237,0.25)]">
+          <CalendarDays className="size-5" />
+        </span>
+        <h3 className="bg-gradient-to-r from-[#dc2626] via-[#7c3aed] to-[#2563eb] bg-clip-text text-2xl font-semibold tracking-tight text-transparent">Penanganan jadwal</h3>
       </div>
 
       {pageNotice ?
@@ -333,6 +339,7 @@ export function FccScheduleHandler({ classes, sessions, changes, todayIso, onRef
           today={todayDay}
           dayAccents={dayAccents}
           events={events}
+          onEmptyDateClick={(day) => openSheetForDate(toIsoDate(new Date(view.year, view.month, day)))}
           eyebrow="Jadwal kelas"
           legend={CALENDAR_LEGEND}
           onPreviousMonth={() => shiftMonth(-1)}

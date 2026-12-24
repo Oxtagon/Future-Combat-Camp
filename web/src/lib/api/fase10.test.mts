@@ -192,7 +192,7 @@ test("total dashboard cocok dengan data mentah dan berubah sesuai data baru", as
   visitIds.push(visit.visit.id);
   await verificationApi.decideQr(
     visit.qr.token,
-    { decision: "APPROVED", amount: 90000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
     testAdmin.id,
     now,
   );
@@ -243,7 +243,7 @@ test("total dashboard cocok dengan data mentah dan berubah sesuai data baru", as
 
   assert.equal(kpi(afterData, "active-members").value - kpi(before, "active-members").value, 1);
   assert.equal(kpi(afterData, "attendance").value - kpi(before, "attendance").value, 2);
-  assert.equal(kpi(afterData, "income").value - kpi(before, "income").value, 123456 + 90000);
+  assert.equal(kpi(afterData, "income").value - kpi(before, "income").value, 123456 + 40000);
   assert.equal(kpi(afterData, "expense").value - kpi(before, "expense").value, 54321);
 
   assert.equal(
@@ -254,7 +254,7 @@ test("total dashboard cocok dengan data mentah dan berubah sesuai data baru", as
     source(afterData, "membership-student").amount - source(before, "membership-student").amount,
     0,
   );
-  assert.equal(source(afterData, "visit-general").amount - source(before, "visit-general").amount, 90000);
+  assert.equal(source(afterData, "visit-general").amount - source(before, "visit-general").amount, 40000);
 
   const queue = (data: typeof afterData, id: string) =>
     data.verificationQueue.find((item: { id: string }) => item.id === id);
@@ -553,4 +553,54 @@ test("login akun Member Pending diarahkan ke stepper tanpa sesi", async () => {
     if (previousSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
     else process.env.BETTER_AUTH_SECRET = previousSecret;
   }
+});
+
+test("Admin memperpanjang membership dan mengatur sesi latihan member", async () => {
+  const classRow = await createTempClass(`Test Extend ${unique("Class")}`);
+  const member = await createApprovedMember(classRow.id);
+  const previous = await prisma.membership.findFirst({
+    where: { memberId: member.id },
+    orderBy: { endDate: "desc" },
+  });
+  assert.ok(previous);
+
+  const now = new Date();
+  const result = await membersApi.extendMemberMembership(
+    testAdmin.id,
+    member.id,
+    { packageMonths: 3, amount: 1050000 },
+    now,
+  );
+  transactionIds.push(result.transaction.id);
+  const expectedStart = validation.addDays(validation.startOfUtcDay(previous.endDate), 1);
+  const expectedPeriod = validation.membershipPeriod(expectedStart, 3);
+  assert.equal(
+    validation.parseDateOnlyValue(result.membership.startDate),
+    validation.parseDateOnlyValue(expectedPeriod.startDate),
+  );
+  assert.equal(
+    validation.parseDateOnlyValue(result.membership.endDate),
+    validation.parseDateOnlyValue(expectedPeriod.endDate),
+  );
+  assert.equal(result.transaction.status, "PAID");
+  assert.equal(result.transaction.amount, 1050000);
+  assert.equal(result.member.trainingSessions, 0);
+
+  const extendAudit = await prisma.auditLog.count({
+    where: { activity: "MEMBER_MEMBERSHIP_EXTENDED", object: `member:${member.id}` },
+  });
+  assert.equal(extendAudit, 1);
+
+  const plus = await membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: 2 });
+  assert.equal(plus.trainingSessions, 2);
+  const minus = await membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: -1 });
+  assert.equal(minus.trainingSessions, 1);
+  await assert.rejects(
+    membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: -5 }),
+    (error: unknown) => (error as { status?: number }).status === 409,
+  );
+  const sessionAudit = await prisma.auditLog.count({
+    where: { activity: "MEMBER_TRAINING_SESSIONS_ADJUSTED", object: `member:${member.id}` },
+  });
+  assert.equal(sessionAudit, 2);
 });

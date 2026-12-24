@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
+import { renewalAmount } from "@/lib/member";
 import { ApiError } from "./errors";
 import {
   addDays,
@@ -16,7 +17,7 @@ import {
 } from "./validation";
 
 const renewalInclude = {
-  member: { select: { id: true, name: true, email: true, classId: true } },
+  member: { select: { id: true, name: true, email: true, classId: true, category: true } },
   class: { select: { id: true, jenis: true } },
   admin: { select: { id: true, name: true } },
   transaction: true,
@@ -97,12 +98,6 @@ export async function decideRenewal(
     decision === "REJECTED"
       ? requiredString(body.reason, "Alasan penolakan", { min: 3, max: 500 })
       : null;
-  const amount =
-    decision === "APPROVED" ? requiredInt(body.amount, "Nominal", { min: 1 }) : null;
-  const paymentMethod =
-    decision === "APPROVED"
-      ? requiredString(body.paymentMethod, "Metode pembayaran", { max: 80 })
-      : null;
   const category =
     decision === "APPROVED"
       ? (optionalString(body.category, "Kategori transaksi", { max: 100 }) ?? "Perpanjangan Membership")
@@ -170,14 +165,15 @@ export async function decideRenewal(
         ? addDays(startOfUtcDay(latest.endDate), 1)
         : today;
     const period = membershipPeriod(start, renewal.packageMonths);
+    const amount = renewalAmount(member.category, renewal.packageMonths);
 
     const transaction = await tx.transaction.create({
       data: {
         type: "MEMBERSHIP",
         referenceId: renewal.id,
         category: category ?? "Perpanjangan Membership",
-        amount: amount ?? 0,
-        paymentMethod: paymentMethod ?? "",
+        amount,
+        paymentMethod: "Tunai di camp",
         status: "PAID",
         confirmedAt: now,
       },

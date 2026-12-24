@@ -107,16 +107,51 @@ export async function getAdminDashboard(now = new Date()) {
   });
   const prevTotal = prevAtt + prevVis;
 
+  const dayName = new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" });
+  const mondayOffset = (today.getUTCDay() + 6) % 7;
+  const weekStart = addDays(today, -mondayOffset);
+  const weekEnd = addDays(weekStart, 7);
+  const dailyAtt = await prisma.attendance.findMany({
+    where: { status: "APPROVED", session: { date: { gte: weekStart, lt: weekEnd } } },
+    select: { session: { select: { date: true, classId: true } } },
+  });
+  const dailyVis = await prisma.visit.findMany({
+    where: { status: "APPROVED", createdAt: { gte: weekStart, lt: weekEnd } },
+    select: { createdAt: true, classId: true },
+  });
+  const daily: { label: string; boxing: number; boxingVisit: number; muayThai: number; muayThaiVisit: number }[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const start = addDays(weekStart, i);
+    const end = addDays(start, 1);
+    const data: Row[] = [
+      ...dailyAtt
+        .filter((r) => r.session.date >= start && r.session.date < end)
+        .map((r) => ({ classKey: classById.get(r.session.classId) ?? null, member: 1, visit: 0 })),
+      ...dailyVis
+        .filter((r) => r.createdAt >= start && r.createdAt < end)
+        .map((r) => ({ classKey: classById.get(r.classId) ?? null, member: 0, visit: 1 })),
+    ];
+    const { totals } = sumByClass(data);
+    daily.push({
+      label: dayName.format(start),
+      boxing: totals.boxing.member,
+      boxingVisit: totals.boxing.visit,
+      muayThai: totals["muay-thai"].member,
+      muayThaiVisit: totals["muay-thai"].visit,
+    });
+  }
+
+  const weekCount = Math.ceil(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate() / 7);
   const weekly: { label: string; boxing: number; boxingVisit: number; muayThai: number; muayThaiVisit: number }[] = [];
-  for (let i = 3; i >= 0; i -= 1) {
-    const end = addDays(today, -(i * 7));
-    const start = addDays(end, -6);
+  for (let i = 0; i < weekCount; i += 1) {
+    const start = addDays(monthStart, i * 7);
+    const end = addDays(start, 7) < monthEnd ? addDays(start, 7) : monthEnd;
     const rows = await prisma.attendance.findMany({
-      where: { status: "APPROVED", session: { date: { gte: start, lte: end } } },
+      where: { status: "APPROVED", session: { date: { gte: start, lt: end } } },
       select: { session: { select: { classId: true } } },
     });
     const vrows = await prisma.visit.findMany({
-      where: { status: "APPROVED", createdAt: { gte: start, lte: end } },
+      where: { status: "APPROVED", createdAt: { gte: start, lt: end } },
       select: { classId: true },
     });
     const data: Row[] = [
@@ -125,7 +160,7 @@ export async function getAdminDashboard(now = new Date()) {
     ];
     const { totals } = sumByClass(data);
     weekly.push({
-      label: `${end.getUTCDate()}`,
+      label: `Minggu ${i + 1}`,
       boxing: totals.boxing.member,
       boxingVisit: totals.boxing.visit,
       muayThai: totals["muay-thai"].member,
@@ -263,6 +298,7 @@ export async function getAdminDashboard(now = new Date()) {
         tone: "orange" as const,
       },
     ],
+    attendanceDaily: daily,
     attendanceWeekly: weekly,
     attendanceMonthly: monthly,
     verificationQueue: [

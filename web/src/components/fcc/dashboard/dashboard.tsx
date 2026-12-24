@@ -94,6 +94,7 @@ type Kpi = {
 type DashboardData = {
   period: string;
   kpis: Kpi[];
+  attendanceDaily: AttendancePoint[];
   attendanceWeekly: AttendancePoint[];
   attendanceMonthly: AttendancePoint[];
   verificationQueue: VerificationQueue[];
@@ -153,6 +154,7 @@ export function FccDashboard() {
           <KpiGrid kpis={data!.kpis} />
 
           <AttendanceCard
+            daily={data!.attendanceDaily}
             weekly={data!.attendanceWeekly}
             monthly={data!.attendanceMonthly}
           />
@@ -221,14 +223,16 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
 }
 
 function AttendanceCard({
+  daily,
   weekly,
   monthly,
 }: {
+  daily: AttendancePoint[];
   weekly: AttendancePoint[];
   monthly: AttendancePoint[];
 }) {
-  const [mode, setMode] = useState<"weekly" | "monthly">("weekly");
-  const data = mode === "weekly" ? weekly : monthly;
+  const [mode, setMode] = useState<"daily" | "weekly" | "monthly">("weekly");
+  const data = mode === "daily" ? daily : mode === "weekly" ? weekly : monthly;
   const totals = data.reduce(
     (t, p) => ({
       boxing: t.boxing + p.boxing + p.boxingVisit,
@@ -238,33 +242,35 @@ function AttendanceCard({
     }),
     { boxing: 0, boxingVisit: 0, muayThai: 0, muayThaiVisit: 0 },
   );
-  const unit = mode === "weekly" ? "minggu" : "bulan";
+  const unit = mode === "daily" ? "hari" : mode === "weekly" ? "minggu" : "bulan";
   const empty = totals.boxing + totals.muayThai + totals.boxingVisit + totals.muayThaiVisit === 0;
+  const title =
+    mode === "daily" ? "Absensi per hari" : mode === "weekly" ? "Absensi per minggu" : "Absensi per bulan";
+  const subtitle =
+    mode === "daily"
+      ? "Senin–Minggu minggu ini · data dari database"
+      : mode === "weekly"
+        ? "Per minggu bulan ini · data dari database"
+        : "Enam bulan terakhir · data dari database";
 
   return (
     <DashboardCard>
+      <DetailHeader title={title} subtitle={subtitle}>
+        <SegmentedPills
+          label="Periode absensi"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "daily", label: "Hari" },
+            { value: "weekly", label: "Minggu" },
+            { value: "monthly", label: "Bulan" },
+          ]}
+        />
+      </DetailHeader>
       {empty ? (
         <EmptyState title="Belum ada data absensi" description="Absensi dan visit akan tampil di sini setelah ada data verifikasi." />
       ) : (
         <>
-          <DetailHeader
-            title={mode === "weekly" ? "Absensi per minggu" : "Absensi per bulan"}
-            subtitle={
-              mode === "weekly"
-                ? "Empat minggu terakhir · data dari database"
-                : "Enam bulan terakhir · data dari database"
-            }
-          >
-            <SegmentedPills
-              label="Periode absensi"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "weekly", label: "Minggu" },
-                { value: "monthly", label: "Bulan" },
-              ]}
-            />
-          </DetailHeader>
           <div className="mt-6"><AttendanceBarChart data={data} /></div>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
             <ChartLegendItem color="var(--fcc-boxing)" label="Boxing" />

@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Visit" ADD COLUMN     "groupCount" INTEGER,
+ALTER COLUMN "contact" DROP NOT NULL,
+ALTER COLUMN "birthDate" DROP NOT NULL,
+ALTER COLUMN "gender" DROP NOT NULL;

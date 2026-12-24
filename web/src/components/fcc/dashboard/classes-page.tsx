@@ -144,8 +144,9 @@ export function FccClassesPage() {
   }
 
   const daily: PeriodPoint[] = [];
-  for (let i = 6; i >= 0; i -= 1) {
-    const start = utcAddDays(today, -i);
+  const monday = utcAddDays(today, -((today.getUTCDay() + 6) % 7));
+  for (let i = 0; i < 7; i += 1) {
+    const start = utcAddDays(monday, i);
     daily.push({ label: dayLabel(start), ...countPeriod(start, utcAddDays(start, 1)) });
   }
 
@@ -169,7 +170,7 @@ export function FccClassesPage() {
   const data = range === "day" ? daily : range === "weekly" ? weekly : monthly;
   const rangeMeta =
     range === "day"
-      ? { label: "7 hari terakhir", period: "harian" }
+      ? { label: "Minggu ini", period: "harian" }
       : range === "weekly"
         ? { label: "4 minggu terakhir", period: "mingguan" }
         : { label: "6 bulan terakhir", period: "bulanan" };

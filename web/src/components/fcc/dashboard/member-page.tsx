@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Filter, History, Info, Plus, X } from "lucide-react";
+import { Filter, History, Info, Minus, Plus, X } from "lucide-react";
 import gsap from "gsap";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/unlumen-ui/count-up";
@@ -34,7 +34,7 @@ import {
   SelectField,
   fieldClassName,
 } from "./page-ui";
-import { apiGet, apiPostJson } from "@/lib/dashboard-client";
+import { apiGet, apiPatchJson, apiPostJson } from "@/lib/dashboard-client";
 
 type DbGender = "laki-laki" | "perempuan";
 type DbCategory = "UMUM" | "PELAJAR";
@@ -50,6 +50,7 @@ type MemberRow = {
   classId: string | null;
   registeredAt: Date;
   status: "PENDING" | "APPROVED" | "REJECTED";
+  trainingSessions: number;
   class: { id: string; jenis: string } | null;
   account: { id: string; email: string | null; username: string | null; status: string } | null;
   memberships: { id: string; startDate: Date; endDate: Date; status: string }[];
@@ -139,6 +140,13 @@ export function FccMemberPage() {
     category: "UMUM" as DbCategory, classId: "", password: "",
   });
   const [addError, setAddError] = useState<string | null>(null);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [renewPackage, setRenewPackage] = useState("3");
+  const [renewNominal, setRenewNominal] = useState("");
+  const [renewError, setRenewError] = useState<string | null>(null);
+  const [savingRenew, setSavingRenew] = useState(false);
+  const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -206,7 +214,64 @@ export function FccMemberPage() {
 
   function openMemberDetail(member: MemberRow) {
     setSelectedId(member.id);
+    setSessionError(null);
     setDetailOpen(true);
+  }
+
+  function openRenew() {
+    if (!selected || selected.status !== "APPROVED") return;
+    setDetailOpen(false);
+    setRenewPackage("3");
+    setRenewNominal("");
+    setRenewError(null);
+    setRenewOpen(true);
+  }
+
+  async function saveRenewal() {
+    if (!selected || savingRenew) return;
+    const nominal = Number(renewNominal);
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      setRenewError("Isi nominal pembayaran tunai lebih dari nol.");
+      return;
+    }
+    setSavingRenew(true);
+    setRenewError(null);
+    try {
+      const result = await apiPostJson<{
+        membership: { startDate: string; endDate: string };
+      }>(`/api/admin/members/${selected.id}/membership`, {
+        packageMonths: Number(renewPackage),
+        amount: nominal,
+      });
+      await refreshMembers();
+      setRenewOpen(false);
+      setRenewNominal("");
+      setDetailOpen(true);
+      setNotice({
+        tone: "success",
+        text: `Pembayaran Rp ${nominal.toLocaleString("id-ID")} dikonfirmasi. Masa aktif baru ${formatDateId(new Date(result.membership.startDate))} – ${formatDateId(new Date(result.membership.endDate))}.`,
+      });
+    } catch (err) {
+      setRenewError(err instanceof Error ? err.message : "Gagal memperpanjang membership.");
+    } finally {
+      setSavingRenew(false);
+    }
+  }
+
+  async function adjustSessions(member: MemberRow, delta: number) {
+    if (sessionBusyId) return;
+    setSessionBusyId(member.id);
+    setSessionError(null);
+    try {
+      const updated = parseMemberRow(
+        await apiPatchJson<MemberRowApi>(`/api/admin/members/${member.id}/sessions`, { delta }),
+      );
+      setMembers((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : "Gagal mengubah sesi latihan.");
+    } finally {
+      setSessionBusyId(null);
+    }
   }
 
   function openAddMember() {
@@ -350,12 +415,13 @@ export function FccMemberPage() {
           {filtered.length > 0 ? (
             <>
               <div className="mt-4 hidden overflow-x-auto lg:block">
-                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-border/60 text-xs text-muted-foreground">
                       <th className="pb-3 pr-3 font-medium">Nama</th>
                       <th className="pb-3 pr-3 font-medium">Kategori</th>
                       <th className="pb-3 pr-3 font-medium">Kelas</th>
+                      <th className="pb-3 pr-3 font-medium">Sesi latihan</th>
                       <th className="pb-3 pr-3 font-medium">Masa aktif</th>
                       <th className="pb-3 pr-3 font-medium">Status</th>
                       <th className="pb-3 text-right font-medium">Aksi</th>
@@ -389,6 +455,9 @@ export function FccMemberPage() {
                           <td className="py-2.5 pr-3 text-muted-foreground">{CATEGORY_LABEL[member.category]}</td>
                           <td className="py-2.5 pr-3 text-muted-foreground">
                             {member.class ? member.class.jenis : "—"}
+                          </td>
+                          <td className="py-2.5 pr-3 text-muted-foreground tabular-nums">
+                            {member.trainingSessions}
                           </td>
                           <td className="py-2.5 pr-3 text-muted-foreground">
                             {member.status === "PENDING" ? "Menunggu persetujuan" : latest ? `${formatDateId(latest.startDate)} – ${formatDateId(latest.endDate)}` : "—"}
@@ -431,7 +500,7 @@ export function FccMemberPage() {
                           <div className="min-w-0">
                             <span className="block truncate text-sm font-medium hover:underline">{member.name}</span>
                             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                              {CATEGORY_LABEL[member.category]} · {member.class ? member.class.jenis : "—"}
+                              {CATEGORY_LABEL[member.category]} · {member.class ? member.class.jenis : "—"} · {member.trainingSessions} sesi
                             </span>
                           </div>
                         </button>
@@ -481,7 +550,87 @@ export function FccMemberPage() {
             <SheetTitle className="text-xl font-medium">Detail member</SheetTitle>
             <SheetDescription className="mt-1 text-sm text-muted-foreground">Data member dan membership</SheetDescription>
           </SheetHeader>
-          {selected ? <MemberDetail member={selected} today={today} /> : null}
+          {selected ? (
+            <MemberDetail
+              member={selected}
+              today={today}
+              notice={notice}
+              onRenew={openRenew}
+              onAdjustSessions={(delta) => void adjustSessions(selected, delta)}
+              sessionBusy={sessionBusyId === selected.id}
+              sessionError={sessionError}
+            />
+          ) : null}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={renewOpen} onOpenChange={setRenewOpen}>
+        <SheetContent
+          side="center"
+          showCloseButton={false}
+          className="max-w-[520px] rounded-[2rem] border-0 bg-white px-5 pb-6 pt-5 text-foreground shadow-[0_24px_70px_rgba(8,18,74,0.28)]"
+        >
+          <SheetHeader className="gap-0 p-0">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <SheetTitle className="text-xl font-semibold tracking-tight">Perpanjang Membership</SheetTitle>
+                <SheetDescription className="mt-1 text-sm text-muted-foreground">
+                  {selected?.name} · pilih paket dan isi nominal pembayaran tunai.
+                </SheetDescription>
+              </div>
+              <SheetClose render={<button type="button" aria-label="Tutup perpanjangan" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.05] text-foreground transition-colors hover:bg-foreground/[0.09]"><X className="size-5" /></button>} />
+            </div>
+          </SheetHeader>
+
+          <div className="mt-5 space-y-3">
+            <Field label="Paket perpanjangan">
+              <SelectField
+                value={renewPackage}
+                onChange={setRenewPackage}
+                label="Pilih paket perpanjangan"
+                options={[
+                  { value: "1", label: "1 Bulan" },
+                  { value: "3", label: "3 Bulan" },
+                  { value: "6", label: "6 Bulan" },
+                ]}
+              />
+            </Field>
+            <Field label="Nominal diterima (Rp)">
+              <input
+                type="number"
+                min={1}
+                value={renewNominal}
+                onChange={(event) => setRenewNominal(event.target.value)}
+                placeholder="Diisi admin setelah pembayaran tunai diterima"
+                className={fieldClassName}
+              />
+            </Field>
+            <p className="text-xs text-muted-foreground">
+              Periode baru memakai bulan kalender dan mulai setelah tanggal akhir periode lama (Q2/Q3). Pembayaran tunai di camp dicatat sebagai pemasukan.
+            </p>
+            {renewError ? <Notice tone="error">{renewError}</Notice> : null}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium"
+                onClick={() => {
+                  setRenewOpen(false);
+                  setDetailOpen(true);
+                }}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                disabled={savingRenew}
+                className="h-12 flex-1 rounded-full text-sm font-medium"
+                onClick={() => void saveRenewal()}
+              >
+                {savingRenew ? "Menyimpan..." : "Simpan perpanjangan"}
+              </Button>
+            </div>
+          </div>
         </SheetContent>
       </Sheet>
 
@@ -559,9 +708,19 @@ function SkeletonPage() {
 function MemberDetail({
   member,
   today,
+  notice,
+  onRenew,
+  onAdjustSessions,
+  sessionBusy,
+  sessionError,
 }: {
   member: MemberRow;
   today: Date;
+  notice: { tone: NoticeTone; text: string } | null;
+  onRenew: () => void;
+  onAdjustSessions: (delta: number) => void;
+  sessionBusy: boolean;
+  sessionError: string | null;
 }) {
   const latest = member.memberships
     .filter((m) => m.status === "ACTIVE")
@@ -590,6 +749,41 @@ function MemberDetail({
         </span>
       </div>
 
+      {notice ? <div className="mt-4"><Notice tone={notice.tone}>{notice.text}</Notice></div> : null}
+
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border/60 p-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Sesi latihan</p>
+          <p className="text-xs text-muted-foreground">Atur jumlah sesi latihan member.</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={`Kurangi sesi latihan ${member.name}`}
+            disabled={sessionBusy || member.trainingSessions <= 0}
+            onClick={() => onAdjustSessions(-1)}
+            className="size-10 rounded-full border-border bg-card"
+          >
+            <Minus className="size-4" />
+          </Button>
+          <span className="min-w-8 text-center text-lg font-semibold tabular-nums">{member.trainingSessions}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={`Tambah sesi latihan ${member.name}`}
+            disabled={sessionBusy}
+            onClick={() => onAdjustSessions(1)}
+            className="size-10 rounded-full border-border bg-card"
+          >
+            <Plus className="size-4" />
+          </Button>
+        </div>
+      </div>
+      {sessionError ? <div className="mt-2"><Notice tone="error">{sessionError}</Notice></div> : null}
+
       <dl className="mt-5 space-y-2 text-sm">
         <DetailRow label="WhatsApp" value={member.phone ?? "—"} />
         {member.email ? <DetailRow label="Email" value={member.email} /> : null}
@@ -599,9 +793,23 @@ function MemberDetail({
         <DetailRow label="Member sejak" value={formatDateId(member.registeredAt)} />
       </dl>
 
+      {member.status === "APPROVED" ? (
+        <Button
+          type="button"
+          onClick={onRenew}
+          className="mt-5 h-12 w-full rounded-full text-sm font-medium"
+        >
+          Perpanjang Membership
+        </Button>
+      ) : null}
       <Link
         href="/dashboard/verifikasi"
-        className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+        className={cn(
+          "inline-flex h-12 w-full items-center justify-center rounded-full px-4 text-sm font-medium",
+          member.status === "APPROVED"
+            ? "mt-2 border border-border bg-card text-foreground"
+            : "mt-5 bg-primary text-primary-foreground",
+        )}
       >
         Buka pusat verifikasi
       </Link>
