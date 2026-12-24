@@ -1,16 +1,27 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChevronRight, Pencil, Save, X } from "lucide-react";
 import { UserPageShell, UserTopBar, UserToast } from "@/components/fcc/user/user-shell";
 import { UserProfileSkeleton } from "@/components/fcc/user/user-page-skeletons";
+import { UserPageError } from "@/components/fcc/user/user-states";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useUserPageLoading } from "@/hooks/use-user-page-loading";
-import { formatDateId, parseDisplayDateId, toIsoDate } from "@/lib/date";
+import { apiGet, apiPatchJson } from "@/lib/dashboard-client";
+import { formatDateId } from "@/lib/date";
 import { logoutMember } from "@/lib/auth/client";
-import { userMember } from "@/lib/data/user";
+import {
+  apiDateOnly,
+  categoryApi,
+  categoryLabel,
+  daysUntil,
+  getActiveMembership,
+  memberStatusView,
+  upcomingWeekdayLabels,
+  type MemberProfile,
+  type MemberScheduleResponse,
+} from "@/lib/member";
 
 type ProfileCategory = "Umum" | "Pelajar";
 
@@ -22,31 +33,71 @@ type ProfileForm = {
   category: ProfileCategory;
 };
 
-function toBirthDateIso(value: string) {
-  const date = parseDisplayDateId(value);
-  return date ? toIsoDate(date) : "";
-}
-
-const initialProfile: ProfileForm = {
-  name: userMember.name,
-  birthDate: toBirthDateIso(userMember.birthDate),
-  phone: userMember.phone,
-  email: userMember.email,
-  category: userMember.category === "Pelajar" ? "Pelajar" : "Umum",
+type ProfileData = {
+  profile: MemberProfile;
+  schedule: MemberScheduleResponse;
 };
 
 const profileInputClass =
-  "h-12 w-full rounded-2xl border border-[#dfe7f5] bg-[#f8faff] px-4 text-sm font-semibold text-[#101633] outline-none transition-colors placeholder:font-medium placeholder:text-[#98a3b8] focus:border-[#2046e9] focus:bg-white";
+  "h-12 w-full rounded-2xl border border-[#dfe7f5] bg-[#f8faff] px-4 text-sm font-semibold text-[#101633] outline-none transition-colors placeholder:font-medium placeholder:text-[#98a3b8] focus:border-[#2046e9] focus:bg-white disabled:cursor-wait disabled:opacity-65";
+
+function profileToForm(profile: MemberProfile): ProfileForm {
+  return {
+    name: profile.name,
+    birthDate: apiDateOnly(profile.birthDate),
+    phone: profile.phone,
+    email: profile.email,
+    category: categoryLabel(profile.category),
+  };
+}
 
 export default function UserProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<ProfileForm>(initialProfile);
+  const [data, setData] = useState<ProfileData | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  const isLoading = useUserPageLoading();
 
-  if (isLoading) {
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([
+      apiGet<MemberProfile>("/api/member/me"),
+      apiGet<MemberScheduleResponse>("/api/member/schedule"),
+    ])
+      .then(([profile, schedule]) => {
+        if (cancelled) return;
+        setData({ profile, schedule });
+        setNow(new Date());
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Gagal memuat profil.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  function retryLoad() {
+    setLoading(true);
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  if (loading) {
     return (
       <UserPageShell>
         <UserProfileSkeleton />
@@ -54,10 +105,53 @@ export default function UserProfilePage() {
     );
   }
 
-  function saveProfile(next: ProfileForm) {
-    setProfile(next);
+  if (error || !data || !now) {
+    return (
+      <UserPageShell>
+        <UserPageError
+          message={error ?? "Gagal memuat profil."}
+          onRetry={retryLoad}
+        />
+      </UserPageShell>
+    );
+  }
+
+  const { profile, schedule } = data;
+  const activeMembership = getActiveMembership(profile, now);
+  const statusView = memberStatusView(profile, activeMembership);
+  const remainingDays = activeMembership
+    ? daysUntil(activeMembership.endDate, now)
+    : null;
+  const weekdayLabels = upcomingWeekdayLabels(
+    schedule.sessions.filter((session) => session.classId === profile.classId),
+    now,
+  );
+  const currentForm = profileToForm(profile);
+
+  async function saveProfile(next: ProfileForm) {
+    const updated = await apiPatchJson<MemberProfile>("/api/member/me", {
+      name: next.name,
+      birthDate: next.birthDate,
+      phone: next.phone,
+      category: categoryApi(next.category),
+      email: next.email,
+    });
+    setData((current) =>
+      current ? { ...current, profile: updated } : current,
+    );
     setEditOpen(false);
-    setNotice("Profil disimpan sebagai data contoh.");
+    setNotice("Profil berhasil disimpan.");
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logoutMember();
+    } finally {
+      router.replace("/login/member");
+      router.refresh();
+    }
   }
 
   return (
@@ -78,16 +172,32 @@ export default function UserProfilePage() {
 
       <section className="flex flex-col items-center px-4 pb-7 text-white">
         <div className="flex size-24 items-center justify-center rounded-full bg-white text-4xl font-extrabold text-[#2046e9] shadow-[0_18px_40px_rgba(8,18,74,0.2)]">
-          {profile.name.trim().charAt(0).toUpperCase() || userMember.initial}
+          {profile.name.trim().charAt(0).toUpperCase() || "?"}
         </div>
 
         <h2 className="mt-4 text-[1.75rem] font-extrabold tracking-tight">{profile.name}</h2>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <span className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#2046e9]">{userMember.className}</span>
-          <span className="flex items-center gap-1.5 rounded-full bg-[#bff4d4] px-5 py-2 text-sm font-bold text-[#176d3f]">
-            <span className="size-2 rounded-full bg-[#1d9557]" />
-            {userMember.status}
+          <span className="rounded-full bg-white px-5 py-2 text-sm font-bold text-[#2046e9]">{profile.class.jenis}</span>
+          <span
+            className={
+              statusView.active
+                ? "flex items-center gap-1.5 rounded-full bg-[#bff4d4] px-5 py-2 text-sm font-bold text-[#176d3f]"
+                : profile.status === "REJECTED"
+                  ? "flex items-center gap-1.5 rounded-full bg-[#ffd9dd] px-5 py-2 text-sm font-bold text-[#9f1f2c]"
+                  : "flex items-center gap-1.5 rounded-full bg-[#fff0c2] px-5 py-2 text-sm font-bold text-[#7a5b00]"
+            }
+          >
+            <span
+              className={
+                statusView.active
+                  ? "size-2 rounded-full bg-[#1d9557]"
+                  : profile.status === "REJECTED"
+                    ? "size-2 rounded-full bg-[#cf3b49]"
+                    : "size-2 rounded-full bg-[#b8860b]"
+              }
+            />
+            {statusView.label}
           </span>
         </div>
       </section>
@@ -96,10 +206,29 @@ export default function UserProfilePage() {
         <div className="rounded-[1.75rem] border border-[#dfe7f5] p-4">
           <h3 className="text-base font-extrabold tracking-tight">Keanggotaan</h3>
           <dl className="mt-1.5 divide-y divide-[#edf1f8]">
-            <ProfileRow label="Kelas" value={userMember.className} />
-            <ProfileRow label="Jadwal" value={userMember.scheduleLabel} />
-            <ProfileRow label="Berlaku sampai" value={userMember.membershipEnds} />
-            <ProfileRow label="Sisa pertemuan" value={`${userMember.remainingSessions} dari ${userMember.totalSessions}`} />
+            <ProfileRow label="Kelas" value={profile.class.jenis} />
+            <ProfileRow
+              label="Jadwal"
+              value={
+                weekdayLabels.length > 0
+                  ? weekdayLabels.join(" · ")
+                  : "Belum ada jadwal"
+              }
+            />
+            <ProfileRow
+              label="Berlaku sampai"
+              value={
+                activeMembership
+                  ? formatDateId(apiDateOnly(activeMembership.endDate))
+                  : "—"
+              }
+            />
+            <ProfileRow
+              label="Sisa hari"
+              value={
+                activeMembership ? `${remainingDays ?? 0} hari` : "—"
+              }
+            />
           </dl>
 
           <Link href="/user/materi" className="mt-2.5 flex items-center justify-between gap-3 rounded-xl bg-[#f5f7ff] px-3 py-2.5 text-[13px] font-bold text-[#2046e9] transition-colors hover:bg-[#eef3ff]">
@@ -115,8 +244,11 @@ export default function UserProfilePage() {
           <h3 className="text-base font-extrabold tracking-tight">Data diri</h3>
           <dl className="mt-1.5 divide-y divide-[#edf1f8]">
             <ProfileRow label="Nama" value={profile.name} />
-            <ProfileRow label="Kategori" value={profile.category} />
-            <ProfileRow label="Tanggal lahir" value={profile.birthDate ? formatDateId(profile.birthDate) : userMember.birthDate} />
+            <ProfileRow label="Kategori" value={categoryLabel(profile.category)} />
+            <ProfileRow
+              label="Tanggal lahir"
+              value={formatDateId(apiDateOnly(profile.birthDate))}
+            />
             <ProfileRow label="No. HP" value={profile.phone} />
             <ProfileRow label="Email" value={profile.email} />
           </dl>
@@ -125,13 +257,7 @@ export default function UserProfilePage() {
         <button
           type="button"
           disabled={loggingOut}
-          onClick={() => {
-            setLoggingOut(true);
-            void logoutMember().finally(() => {
-              router.replace("/login/member");
-              router.refresh();
-            });
-          }}
+          onClick={() => void handleLogout()}
           className="mt-5 flex h-14 w-full items-center justify-center rounded-2xl border border-[#f1b9be] bg-white text-base font-bold text-[#b52835] transition-colors hover:bg-[#fff7f8] disabled:cursor-wait disabled:opacity-70"
         >
           {loggingOut ? "Keluar..." : "Keluar"}
@@ -141,7 +267,7 @@ export default function UserProfilePage() {
       {editOpen ?
         <ProfileEditSheet
           onClose={() => setEditOpen(false)}
-          profile={profile}
+          profile={currentForm}
           onSave={saveProfile}
         />
       : null}
@@ -158,13 +284,16 @@ function ProfileEditSheet({
 }: {
   onClose: () => void;
   profile: ProfileForm;
-  onSave: (next: ProfileForm) => void;
+  onSave: (next: ProfileForm) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(profile);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+
     const next: ProfileForm = {
       ...draft,
       name: draft.name.trim(),
@@ -175,14 +304,26 @@ function ProfileEditSheet({
       setError("Nama, tanggal lahir, No. HP, dan email wajib diisi.");
       return;
     }
-    onSave(next);
+
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(next);
+    } catch (saveError) {
+      setSaving(false);
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Gagal menyimpan profil.",
+      );
+    }
   }
 
   return (
     <Sheet
       open
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !saving) onClose();
       }}>
       <SheetContent
         side="bottom"
@@ -194,14 +335,15 @@ function ProfileEditSheet({
           <div className="mt-4 flex items-start justify-between gap-3">
             <div>
               <SheetTitle className="text-xl font-extrabold tracking-tight text-[#101633]">Edit profil</SheetTitle>
-              <SheetDescription className="mt-1 text-sm text-[#6d7994]">Ubah data diri dan kategori (data contoh).</SheetDescription>
+              <SheetDescription className="mt-1 text-sm text-[#6d7994]">Ubah data diri dan kategori.</SheetDescription>
             </div>
             <SheetClose
               render={
                 <button
                   type="button"
+                  disabled={saving}
                   aria-label="Tutup edit profil"
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9] transition-colors hover:bg-[#e2ebff]"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9] transition-colors hover:bg-[#e2ebff] disabled:cursor-wait disabled:opacity-60"
                 />
               }>
               <X className="size-5" />
@@ -209,11 +351,12 @@ function ProfileEditSheet({
           </div>
         </SheetHeader>
 
-        <form onSubmit={submit} noValidate className="mt-4 space-y-3">
+        <form onSubmit={(event) => void submit(event)} noValidate className="mt-4 space-y-3">
           <label className="block">
             <span className="mb-1.5 block pl-1 text-xs font-bold text-[#6d7994]">Nama</span>
             <input
               value={draft.name}
+              disabled={saving}
               onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
               autoComplete="name"
               required
@@ -227,6 +370,7 @@ function ProfileEditSheet({
               <input
                 type="date"
                 value={draft.birthDate}
+                disabled={saving}
                 onChange={(event) => setDraft((current) => ({ ...current, birthDate: event.target.value }))}
                 required
                 className={profileInputClass}
@@ -237,6 +381,7 @@ function ProfileEditSheet({
               <span className="mb-1.5 block pl-1 text-xs font-bold text-[#6d7994]">Kategori</span>
               <select
                 value={draft.category}
+                disabled={saving}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
@@ -258,6 +403,7 @@ function ProfileEditSheet({
               inputMode="tel"
               autoComplete="tel"
               value={draft.phone}
+              disabled={saving}
               onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))}
               required
               className={profileInputClass}
@@ -270,6 +416,7 @@ function ProfileEditSheet({
               type="email"
               autoComplete="email"
               value={draft.email}
+              disabled={saving}
               onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
               required
               className={profileInputClass}
@@ -287,16 +434,18 @@ function ProfileEditSheet({
               render={
                 <button
                   type="button"
-                  className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#eef3ff] text-sm font-bold text-[#2046e9]"
+                  disabled={saving}
+                  className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#eef3ff] text-sm font-bold text-[#2046e9] disabled:cursor-wait disabled:opacity-60"
                 />
               }>
               Batal
             </SheetClose>
             <button
               type="submit"
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#2046e9] text-sm font-bold text-white shadow-[0_10px_24px_rgba(32,70,233,0.24)]">
+              disabled={saving}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#2046e9] text-sm font-bold text-white shadow-[0_10px_24px_rgba(32,70,233,0.24)] disabled:cursor-wait disabled:opacity-65">
               <Save className="size-4" />
-              Simpan
+              {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>

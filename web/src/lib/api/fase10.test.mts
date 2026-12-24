@@ -12,20 +12,24 @@ const verificationApi = await import(apiHref("verification.ts"));
 const publicApi = await import(apiHref("public.ts"));
 const membersApi = await import(apiHref("members.ts"));
 const validation = await import(apiHref("validation.ts"));
-const sessionApi = await import(new URL("../auth/session.ts", import.meta.url).href);
+const { hashPassword } = await import(
+  new URL("../auth/password.ts", import.meta.url).href
+);
 const { NextRequest } = await import("next/server");
 const { GET: dashboardGet } = await import(
   new URL("../../app/api/admin/dashboard/route.ts", import.meta.url).href
 );
 
 const testStartedAt = new Date();
-const testAdmin = await prisma.adminUser.findFirst({
+const testAdmin = await prisma.user.findFirst({
   where: { role: "SUPER_ADMIN", status: "ACTIVE" },
 });
-if (!testAdmin) throw new Error("Super Admin seed tidak ditemukan untuk test.");
+if (!testAdmin) throw new Error("Super Admin di database tidak ditemukan untuk test.");
 
 const classIds: string[] = [];
 const memberIds: string[] = [];
+const accountUserIds: string[] = [];
+const tempAdminIds: string[] = [];
 const sessionIds: string[] = [];
 const visitIds: string[] = [];
 const transactionIds: string[] = [];
@@ -51,6 +55,8 @@ async function createApprovedMember(classId: string, options: { active?: boolean
   const email = `${suffix}@example.test`;
   const now = validation.startOfUtcDay(new Date());
   const period = validation.membershipPeriod(now, 1);
+  const userId = randomUUID();
+  const passwordHash = await hashPassword("password123");
   const member = await prisma.member.create({
     data: {
       name: `Test ${suffix}`,
@@ -62,7 +68,20 @@ async function createApprovedMember(classId: string, options: { active?: boolean
       classId,
       status: "APPROVED",
       account: {
-        create: { email, passwordHash: "scrypt:test", status: "APPROVED" },
+        create: {
+          id: userId,
+          name: `Test ${suffix}`,
+          email,
+          role: "MEMBER",
+          status: "APPROVED",
+          accounts: {
+            create: {
+              accountId: userId,
+              providerId: "credential",
+              password: passwordHash,
+            },
+          },
+        },
       },
       ...(options.active === false
         ? {}
@@ -75,7 +94,8 @@ async function createApprovedMember(classId: string, options: { active?: boolean
     select: { id: true, name: true },
   });
   memberIds.push(member.id);
-  return member;
+  accountUserIds.push(userId);
+  return { ...member, email };
 }
 
 after(async () => {
@@ -108,8 +128,10 @@ after(async () => {
     await prisma.renewal.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.privateTraining.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.membership.deleteMany({ where: { memberId: { in: memberIds } } });
-    await prisma.memberAccount.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.member.deleteMany({ where: { id: { in: memberIds } } });
+  }
+  if (tempAdminIds.length > 0) {
+    await prisma.user.deleteMany({ where: { id: { in: tempAdminIds } } });
   }
   if (sessionIds.length > 0) {
     await prisma.session.deleteMany({ where: { id: { in: sessionIds } } });
@@ -120,7 +142,11 @@ after(async () => {
   await prisma.auditLog.deleteMany({
     where: {
       createdAt: { gte: testStartedAt },
-      OR: [{ actorId: testAdmin.id }, { actorId: "public" }, { actorId: { in: memberIds } }],
+      OR: [
+        { actorId: testAdmin.id },
+        { actorId: "public" },
+        { actorId: { in: [...memberIds, ...accountUserIds, ...tempAdminIds] } },
+      ],
     },
   });
   await prisma.$disconnect();
@@ -392,42 +418,93 @@ test("koreksi absensi idempoten dan tercatat di audit log", async () => {
 });
 
 test("route dashboard Admin menolak tanpa sesi dan Member, menerima Super Admin", async () => {
-  const previousSecret = process.env.SESSION_SECRET;
-  process.env.SESSION_SECRET = "test-session-secret-yang-panjangnya-lebih-dari-32-karakter";
+  const previousSecret = process.env.BETTER_AUTH_SECRET;
+  const secret = "test-better-auth-secret-yang-panjangnya-lebih-dari-32-karakter";
+  process.env.BETTER_AUTH_SECRET = secret;
   try {
     const noSession = await dashboardGet(
       new NextRequest("http://localhost/api/admin/dashboard"),
     );
     assert.equal(noSession.status, 401);
 
-    const memberToken = sessionApi.createSessionToken("Member", "member-test");
-    assert.ok(memberToken);
+    const classRow = await createTempClass(`Test Guard ${unique("Class")}`);
+    const member = await createApprovedMember(classRow.id);
+    const { POST: loginPost } = await import(
+      new URL("../../app/api/auth/login/route.ts", import.meta.url).href
+    );
+    const login = async (identifier: string, password: string) => {
+      const response = await loginPost(
+        new Request("http://localhost/api/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ identifier, password }),
+        }),
+      );
+      return { response, cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "" };
+    };
+
+    const memberLogin = await login(member.email, "password123");
+    assert.equal(memberLogin.response.status, 200);
+    assert.ok(memberLogin.cookie);
     const memberResponse = await dashboardGet(
       new NextRequest("http://localhost/api/admin/dashboard", {
-        headers: { cookie: `fcc_member_session=${memberToken}` },
+        headers: { cookie: memberLogin.cookie },
       }),
     );
     assert.equal(memberResponse.status, 403);
 
-    const adminToken = sessionApi.createSessionToken("Super Admin", testAdmin.id);
-    assert.ok(adminToken);
+    const suffix = unique("superadmin").toLowerCase();
+    const adminEmail = `${suffix}@example.test`;
+    const adminPassword = "admin-password-123";
+    const adminId = randomUUID();
+    await prisma.user.create({
+      data: {
+        id: adminId,
+        name: "Test Super Admin",
+        email: adminEmail,
+        username: suffix,
+        displayUsername: suffix,
+        role: "SUPER_ADMIN",
+        status: "ACTIVE",
+        accounts: {
+          create: {
+            accountId: adminId,
+            providerId: "credential",
+            password: await hashPassword(adminPassword),
+          },
+        },
+      },
+    });
+    tempAdminIds.push(adminId);
+    const adminLogin = await login(adminEmail, adminPassword);
+    assert.equal(adminLogin.response.status, 200);
+    assert.ok(adminLogin.cookie);
+
     const adminResponse = await dashboardGet(
       new NextRequest("http://localhost/api/admin/dashboard", {
-        headers: { cookie: `fcc_admin_session=${adminToken}` },
+        headers: { cookie: adminLogin.cookie },
       }),
     );
     assert.equal(adminResponse.status, 200);
     const payload = await adminResponse.json();
     assert.ok(Array.isArray(payload.data.kpis));
+
+    const invalidResponse = await dashboardGet(
+      new NextRequest("http://localhost/api/admin/dashboard", {
+        headers: { cookie: "fcc.session_token=tidak-valid" },
+      }),
+    );
+    assert.equal(invalidResponse.status, 401);
   } finally {
-    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
-    else process.env.SESSION_SECRET = previousSecret;
+    if (previousSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = previousSecret;
   }
 });
 
 test("login akun Member Pending diarahkan ke stepper tanpa sesi", async () => {
-  const previousSecret = process.env.SESSION_SECRET;
-  process.env.SESSION_SECRET = "test-session-secret-yang-panjangnya-lebih-dari-32-karakter";
+  const previousSecret = process.env.BETTER_AUTH_SECRET;
+  process.env.BETTER_AUTH_SECRET =
+    "test-better-auth-secret-yang-panjangnya-lebih-dari-32-karakter";
   try {
     const classRow = await prisma.class.findFirst({
       where: { status: "ACTIVE" },
@@ -473,7 +550,7 @@ test("login akun Member Pending diarahkan ke stepper tanpa sesi", async () => {
     );
     assert.equal(wrongPassword.status, 401);
   } finally {
-    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
-    else process.env.SESSION_SECRET = previousSecret;
+    if (previousSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = previousSecret;
   }
 });

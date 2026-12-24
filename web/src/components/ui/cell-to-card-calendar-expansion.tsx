@@ -23,12 +23,13 @@ export type CalendarEventStatus =
   | "absent"
   | "not-started";
 
+export type CalendarEventAccent = "boxing" | "muay-thai" | "mixed";
+
 export type CellToCardLegendTone = CalendarEventStatus;
 
-export type CellToCardLegendItem = {
-  label: string;
-  tone: CellToCardLegendTone;
-};
+export type CellToCardLegendItem =
+  | { label: string; tone: CellToCardLegendTone; accent?: never }
+  | { label: string; accent: CalendarEventAccent; tone?: never };
 
 export type CellToCardCalendarEvent = {
   date: number;
@@ -36,9 +37,11 @@ export type CellToCardCalendarEvent = {
   description: string;
   badge: string;
   status: CalendarEventStatus;
+  accent?: CalendarEventAccent;
   weekLabel?: string;
   action?: {
-    href: string;
+    href?: string;
+    onClick?: () => void;
     label: string;
   };
 };
@@ -49,6 +52,8 @@ export type CellToCardCalendarExpansionProps = {
   month: number;
   /** Omit when the viewed month is not the current month. */
   today?: number;
+  /** Optional accent per day for dates without an event, such as the default weekly schedule. */
+  dayAccents?: Record<number, CalendarEventAccent>;
   events: CellToCardCalendarEvent[];
   eyebrow?: string;
   legend?: CellToCardLegendItem[];
@@ -87,6 +92,7 @@ export function CellToCardCalendarExpansion({
   year,
   month,
   today,
+  dayAccents,
   events,
   eyebrow = "Jadwal latihan",
   legend = DEFAULT_LEGEND,
@@ -150,6 +156,23 @@ export function CellToCardCalendarExpansion({
       setSelected(null);
     }, 500);
   }, []);
+
+  const runAction = () => {
+    const action = selected?.action;
+    if (!action?.onClick) return;
+
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    overlayRef.current?.classList.remove("is-active");
+    cardRef.current?.classList.remove("is-active");
+    if (cardRef.current) {
+      cardRef.current.style.opacity = "0";
+      cardRef.current.style.pointerEvents = "none";
+    }
+    lastTriggerRef.current?.focus({ preventScroll: true });
+    setIsOpen(false);
+    setSelected(null);
+    action.onClick();
+  };
 
   const openCard = (cellEl: HTMLButtonElement, event: CellToCardCalendarEvent) => {
     const card = cardRef.current;
@@ -226,8 +249,14 @@ export function CellToCardCalendarExpansion({
   const legendItems = (
     <>
       {legend.map((item) => (
-        <span key={`${item.tone}-${item.label}`}>
-          <i className={`fcc-cal-legend-dot is-${item.tone}`} aria-hidden="true" />
+        <span key={`${item.accent ?? item.tone}-${item.label}`}>
+          <i
+            className={cn(
+              "fcc-cal-legend-dot",
+              item.accent ? `is-accent-${item.accent}` : `is-${item.tone}`,
+            )}
+            aria-hidden="true"
+          />
           {item.label}
         </span>
       ))}
@@ -298,11 +327,13 @@ export function CellToCardCalendarExpansion({
 
             const event = eventsByDate.get(day);
             const isToday = day === today;
+            const accent = event?.accent ?? dayAccents?.[day];
             const cellClass = cn(
               "fcc-cal-cell",
               isToday && "is-today",
               event && "has-event",
               event && `is-${event.status}`,
+              accent && `is-accent-${accent}`,
             );
 
             if (!event) {
@@ -356,6 +387,7 @@ export function CellToCardCalendarExpansion({
         id={`${dialogId}-card`}
         ref={cardRef}
         className="fcc-cal-expanded"
+        data-accent={selected?.accent}
         role="dialog"
         aria-modal="true"
         aria-hidden={!isOpen}
@@ -395,9 +427,15 @@ export function CellToCardCalendarExpansion({
 
               {selected.action ? (
                 <div className="fcc-cal-expanded-actions">
-                  <Link href={selected.action.href} className="fcc-cal-action">
-                    {selected.action.label}
-                  </Link>
+                  {selected.action.href ? (
+                    <Link href={selected.action.href} className="fcc-cal-action">
+                      {selected.action.label}
+                    </Link>
+                  ) : (
+                    <button type="button" className="fcc-cal-action" onClick={runAction}>
+                      {selected.action.label}
+                    </button>
+                  )}
                 </div>
               ) : null}
             </>
@@ -612,6 +650,59 @@ const CSS = `
   .fcc-cal-dot.is-absent { background: #c53b4a; }
   .fcc-cal-dot.is-not-started { background: #8490a8; }
 
+  .fcc-cal-legend-dot.is-accent-boxing { background: #dc2626; }
+  .fcc-cal-legend-dot.is-accent-muay-thai { background: #2563eb; }
+  .fcc-cal-legend-dot.is-accent-mixed { background: #7c3aed; }
+
+  .fcc-cal-cell.is-accent-boxing {
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+  .fcc-cal-cell.is-accent-muay-thai {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+  }
+  .fcc-cal-cell.is-accent-mixed {
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+  }
+  .fcc-cal-cell.is-accent-boxing .fcc-cal-icon,
+  .fcc-cal-cell.is-accent-boxing .fcc-cal-day { color: #dc2626; }
+  .fcc-cal-cell.is-accent-muay-thai .fcc-cal-icon,
+  .fcc-cal-cell.is-accent-muay-thai .fcc-cal-day { color: #2563eb; }
+  .fcc-cal-cell.is-accent-mixed .fcc-cal-icon,
+  .fcc-cal-cell.is-accent-mixed .fcc-cal-day { color: #7c3aed; }
+  .fcc-cal-cell.has-event.is-accent-boxing .fcc-cal-dot { background: #dc2626; }
+  .fcc-cal-cell.has-event.is-accent-muay-thai .fcc-cal-dot { background: #2563eb; }
+  .fcc-cal-cell.has-event.is-accent-mixed .fcc-cal-dot { background: #7c3aed; }
+  .fcc-cal-cell.has-event.is-accent-boxing:hover {
+    border-color: #fca5a5;
+    box-shadow: 0 10px 20px rgba(220, 38, 38, 0.14);
+  }
+  .fcc-cal-cell.has-event.is-accent-muay-thai:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 10px 20px rgba(37, 99, 235, 0.14);
+  }
+  .fcc-cal-cell.has-event.is-accent-mixed:hover {
+    border-color: #c4b5fd;
+    box-shadow: 0 10px 20px rgba(124, 58, 237, 0.14);
+  }
+  .fcc-cal-cell.has-event.is-accent-boxing:focus-visible { outline-color: #dc2626; }
+  .fcc-cal-cell.has-event.is-accent-muay-thai:focus-visible { outline-color: #2563eb; }
+  .fcc-cal-cell.has-event.is-accent-mixed:focus-visible { outline-color: #7c3aed; }
+  .fcc-cal-cell.is-today.is-accent-boxing {
+    border-color: #dc2626;
+    box-shadow: inset 0 0 0 1px #dc2626;
+  }
+  .fcc-cal-cell.is-today.is-accent-muay-thai {
+    border-color: #2563eb;
+    box-shadow: inset 0 0 0 1px #2563eb;
+  }
+  .fcc-cal-cell.is-today.is-accent-mixed {
+    border-color: #7c3aed;
+    box-shadow: inset 0 0 0 1px #7c3aed;
+  }
+
   @keyframes fccCalFadeScale {
     0% { opacity: 0; transform: scale(0.9) translateY(4px); }
     100% { opacity: 1; transform: scale(1) translateY(0); }
@@ -744,6 +835,30 @@ const CSS = `
   .fcc-cal-badge.is-upcoming { background: #eef1f7; color: #66738e; }
   .fcc-cal-badge.is-absent { background: #ffe3e6; color: #c53b4a; }
   .fcc-cal-badge.is-not-started { background: #eef1f7; color: #66738e; }
+  .fcc-cal-expanded[data-accent="boxing"] .fcc-cal-expanded-icon {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+  .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-expanded-icon {
+    background: #dbeafe;
+    color: #2563eb;
+  }
+  .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-expanded-icon {
+    background: #ede9fe;
+    color: #7c3aed;
+  }
+  .fcc-cal-expanded[data-accent="boxing"] .fcc-cal-badge {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+  .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-badge {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
   .fcc-cal-week {
     color: #8490a8;
     font-size: 9px;
@@ -758,16 +873,34 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    border: 0;
     border-radius: 12px;
     background: #2046e9;
     padding: 9px 16px;
     color: #ffffff;
+    font: inherit;
     font-size: 11px;
     font-weight: 700;
+    cursor: pointer;
     box-shadow: 0 8px 18px rgba(32, 70, 233, 0.22);
     transition: background-color 0.2s ease, transform 0.15s ease;
   }
   .fcc-cal-action:hover { background: #1838c9; }
+  .fcc-cal-expanded[data-accent="boxing"] .fcc-cal-action {
+    background: #dc2626;
+    box-shadow: 0 8px 18px rgba(220, 38, 38, 0.22);
+  }
+  .fcc-cal-expanded[data-accent="boxing"] .fcc-cal-action:hover { background: #b91c1c; }
+  .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-action {
+    background: #2563eb;
+    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+  }
+  .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-action:hover { background: #1d4ed8; }
+  .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-action {
+    background: #7c3aed;
+    box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);
+  }
+  .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-action:hover { background: #6d28d9; }
   .fcc-cal-action:active { transform: translateY(1px); }
 
   @media (max-width: 360px) {

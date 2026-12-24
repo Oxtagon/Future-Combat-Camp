@@ -1,38 +1,38 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
-import { loginWithDirectory } from "@/lib/auth/accounts";
+import { mapUserToAuthAccount } from "@/lib/auth/accounts";
+import { getAuth } from "@/lib/auth/auth";
 import { accountAuditSnapshot, tryRecordAuditLog } from "@/lib/auth/audit";
-import { databaseAuthDirectory } from "@/lib/auth/directory";
 import {
-  ADMIN_SESSION_COOKIE,
-  MEMBER_SESSION_COOKIE,
-  SESSION_MAX_AGE,
-  createSessionToken,
-  getSessionCookieName,
-} from "@/lib/auth/session";
+  hashPassword,
+  isLegacyPasswordHash,
+  isValidPasswordHash,
+  verifyPassword,
+} from "@/lib/auth/password";
+import { copyAuthCookies } from "@/lib/auth/server";
+import { prisma } from "@/lib/db/prisma";
+
+const AUTH_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  username: true,
+  role: true,
+  status: true,
+  memberId: true,
+  member: { select: { name: true, status: true } },
+  accounts: {
+    where: { providerId: "credential" },
+    select: { id: true, password: true },
+    take: 1,
+  },
+} satisfies Prisma.UserSelect;
 
 function jsonError(message: string, status: number) {
   return NextResponse.json(
     { error: message },
     { status, headers: { "Cache-Control": "no-store" } },
   );
-}
-
-function setSessionCookie(
-  response: NextResponse,
-  name: string,
-  value: string,
-  maxAge: number,
-) {
-  response.cookies.set({
-    name,
-    value,
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge,
-    ...(maxAge === 0 ? { expires: new Date(0) } : {}),
-  });
 }
 
 export async function POST(request: Request) {
@@ -61,70 +61,117 @@ export async function POST(request: Request) {
     return jsonError("Username/Email dan kata sandi wajib diisi.", 400);
   }
 
-  let auth;
+  const normalized = identifier.trim().toLowerCase();
+
   try {
-    auth = await loginWithDirectory(identifier, password, databaseAuthDirectory);
-  } catch {
-    console.error("Login gagal karena kesalahan database.");
+    const emailUser = await prisma.user.findFirst({
+      where: { email: { equals: normalized, mode: "insensitive" } },
+      select: AUTH_USER_SELECT,
+    });
+    const user =
+      emailUser ??
+      (await prisma.user.findFirst({
+        where: { username: { equals: normalized, mode: "insensitive" } },
+        select: AUTH_USER_SELECT,
+      }));
+
+    if (!user) {
+      return jsonError("Username/Email atau kata sandi salah.", 401);
+    }
+
+    const credential = user.accounts[0];
+    if (!credential?.password || !isValidPasswordHash(credential.password)) {
+      console.error("Login gagal karena format hash password tidak dikenali.");
+      return jsonError("Konfigurasi akun belum lengkap.", 503);
+    }
+
+    const account = mapUserToAuthAccount(user);
+    if (!account) {
+      return jsonError("Username/Email atau kata sandi salah.", 401);
+    }
+
+    if (account.pendingVerification && account.memberId) {
+      if (!(await verifyPassword(password, credential.password))) {
+        return jsonError("Username/Email atau kata sandi salah.", 401);
+      }
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "PENDING_VERIFICATION",
+          error: "Akun belum diverifikasi.",
+          redirectTo: `/login/register/status/${encodeURIComponent(account.memberId)}`,
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    if (!account.active) {
+      return jsonError("Username/Email atau kata sandi salah.", 401);
+    }
+
+    const useUsername = !emailUser && Boolean(user.username);
+    const authResponse = useUsername
+      ? await getAuth().api.signInUsername({
+          body: {
+            username: user.username ?? "",
+            password,
+            rememberMe: true,
+          },
+          headers: request.headers,
+          asResponse: true,
+        })
+      : await getAuth().api.signInEmail({
+          body: {
+            email: user.email,
+            password,
+            rememberMe: true,
+          },
+          headers: request.headers,
+          asResponse: true,
+        });
+
+    if (!authResponse.ok) {
+      const status =
+        authResponse.status === 401 || authResponse.status === 403 ? 401 : 503;
+      return jsonError("Username/Email atau kata sandi salah.", status);
+    }
+
+    const response = NextResponse.json(
+      {
+        ok: true,
+        role: account.role,
+        redirectTo: account.kind === "admin" ? "/dashboard" : "/user",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    copyAuthCookies(authResponse, response);
+
+    if (isLegacyPasswordHash(credential.password)) {
+      try {
+        const rehashed = await hashPassword(password);
+        await prisma.account.update({
+          where: { id: credential.id },
+          data: { password: rehashed },
+        });
+      } catch {
+        console.error("Gagal memperbarui format hash password lama.");
+      }
+    }
+
+    await tryRecordAuditLog({
+      actorType: account.kind === "admin" ? "ADMIN" : "MEMBER",
+      actorId: account.id,
+      activity: account.kind === "admin" ? "ADMIN_LOGIN" : "MEMBER_LOGIN",
+      object: `User:${account.id}`,
+      after: accountAuditSnapshot(account),
+    });
+
+    return response;
+  } catch (error) {
+    console.error(
+      "Login gagal:",
+      error instanceof Error ? error.message : "kesalahan tidak dikenal",
+    );
     return jsonError("Layanan login belum tersedia.", 503);
   }
-
-  if (auth.status === "config_error") {
-    console.error("Login gagal karena format hash password tidak dikenali.");
-    return jsonError("Konfigurasi akun belum lengkap.", 503);
-  }
-  if (auth.status === "pending" && auth.account.memberId) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "PENDING_VERIFICATION",
-        error: "Akun belum diverifikasi.",
-        redirectTo: `/login/register/status/${encodeURIComponent(auth.account.memberId)}`,
-      },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  if (auth.status !== "ok") {
-    return jsonError("Username/Email atau kata sandi salah.", 401);
-  }
-
-  const { account } = auth;
-  const token = createSessionToken(account.role, account.id);
-  if (!token) {
-    return jsonError("Konfigurasi sesi belum lengkap.", 503);
-  }
-
-  const response = NextResponse.json(
-    {
-      ok: true,
-      role: account.role,
-      redirectTo: account.kind === "admin" ? "/dashboard" : "/user",
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
-
-  setSessionCookie(
-    response,
-    getSessionCookieName(account.kind),
-    token,
-    SESSION_MAX_AGE,
-  );
-  setSessionCookie(
-    response,
-    account.kind === "admin"
-      ? MEMBER_SESSION_COOKIE
-      : ADMIN_SESSION_COOKIE,
-    "",
-    0,
-  );
-
-  await tryRecordAuditLog({
-    actorType: account.kind === "admin" ? "ADMIN" : "MEMBER",
-    actorId: account.id,
-    activity: account.kind === "admin" ? "ADMIN_LOGIN" : "MEMBER_LOGIN",
-    object: `${account.kind === "admin" ? "AdminUser" : "MemberAccount"}:${account.id}`,
-    after: accountAuditSnapshot(account),
-  });
-
-  return response;
 }

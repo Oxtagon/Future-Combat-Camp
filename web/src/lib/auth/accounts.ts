@@ -1,5 +1,8 @@
-import { isValidPasswordHash, verifyPassword } from "./password";
-import type { AuthRole } from "./session";
+import {
+  isAccountActive,
+  toAuthRoleLabel,
+  type AuthRole,
+} from "./roles";
 
 export type AuthAccountKind = "admin" | "member";
 
@@ -9,35 +12,65 @@ export type AuthAccount = {
   name: string;
   email: string | null;
   username: string | null;
-  passwordHash: string;
   role: AuthRole;
   active: boolean;
   memberId?: string;
   pendingVerification?: boolean;
 };
 
-export type PublicAuthAccount = Omit<
-  AuthAccount,
-  "passwordHash" | "active"
-> & {
+export type PublicAuthAccount = Omit<AuthAccount, "active"> & {
   initials: string;
   statusLabel: string;
 };
 
-export type AuthDirectory = {
-  findAdmin(identifier: string): Promise<AuthAccount | null>;
-  findMember(identifier: string): Promise<AuthAccount | null>;
+export type AuthUserRecord = {
+  id: string;
+  name: string;
+  email: string;
+  username: string | null;
+  role: string;
+  status: string;
+  memberId: string | null;
+  member: { name: string; status: string } | null;
 };
 
-export type LoginResult =
-  | { status: "ok"; account: AuthAccount }
-  | { status: "pending"; account: AuthAccount }
-  | { status: "invalid" }
-  | { status: "inactive" }
-  | { status: "config_error" };
+export function mapUserToAuthAccount(
+  user: AuthUserRecord,
+): AuthAccount | null {
+  const role = toAuthRoleLabel(user.role);
+  if (!role) return null;
 
-export function normalizeIdentifier(identifier: string): string {
-  return identifier.trim().toLowerCase();
+  if (role === "Member") {
+    const active = isAccountActive({
+      role: user.role,
+      status: user.status,
+      member: user.member,
+    });
+    const pendingVerification =
+      user.status === "PENDING" && user.member?.status === "PENDING";
+
+    return {
+      id: user.id,
+      kind: "member",
+      name: user.member?.name ?? user.name,
+      email: user.email,
+      username: user.username,
+      role,
+      active,
+      ...(user.memberId ? { memberId: user.memberId } : {}),
+      ...(pendingVerification ? { pendingVerification: true } : {}),
+    };
+  }
+
+  return {
+    id: user.id,
+    kind: "admin",
+    name: user.name,
+    email: user.email,
+    username: user.username,
+    role,
+    active: user.status === "ACTIVE",
+  };
 }
 
 export function initialsFromName(name: string, fallback = "?"): string {
@@ -72,46 +105,4 @@ export function toPublicAuthAccount(account: AuthAccount): PublicAuthAccount {
     initials: initialsFromName(account.name),
     statusLabel: account.active ? "Aktif" : "Tidak aktif",
   };
-}
-
-/**
- * Login gabungan: Admin/Super Admin dicek lebih dulu, lalu Member.
- * Jika identifier cocok dengan Admin tetapi password salah, Member dengan
- * identifier yang sama tidak dicoba agar tidak terjadi fallback yang membingungkan.
- */
-export async function loginWithDirectory(
-  identifier: string,
-  password: string,
-  directory: AuthDirectory,
-): Promise<LoginResult> {
-  const normalized = normalizeIdentifier(identifier);
-  if (!normalized || !password) return { status: "invalid" };
-
-  const admin = await directory.findAdmin(normalized);
-  if (admin) {
-    if (!isValidPasswordHash(admin.passwordHash)) {
-      return { status: "config_error" };
-    }
-    if (!verifyPassword(password, admin.passwordHash)) {
-      return { status: "invalid" };
-    }
-    return admin.active
-      ? { status: "ok", account: admin }
-      : { status: "inactive" };
-  }
-
-  const member = await directory.findMember(normalized);
-  if (!member) return { status: "invalid" };
-  if (!isValidPasswordHash(member.passwordHash)) {
-    return { status: "config_error" };
-  }
-  if (!verifyPassword(password, member.passwordHash)) {
-    return { status: "invalid" };
-  }
-
-  if (member.active) return { status: "ok", account: member };
-  if (member.pendingVerification && member.memberId) {
-    return { status: "pending", account: member };
-  }
-  return { status: "inactive" };
 }

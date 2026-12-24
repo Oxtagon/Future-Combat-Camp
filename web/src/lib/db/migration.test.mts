@@ -12,24 +12,40 @@ const schemaPath = path.join(webRoot, "prisma/schema.prisma");
 const migrationsPath = path.join(webRoot, "prisma/migrations");
 const seedPath = path.join(webRoot, "prisma/seed.ts");
 
-function loadInitialMigration(): string {
+function loadAllMigrations(): string {
   const dirs = readdirSync(migrationsPath, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
 
   assert.ok(dirs.length > 0, "Folder migrasi Prisma belum ada");
-  const firstMigration = path.join(migrationsPath, dirs[0], "migration.sql");
-  assert.equal(existsSync(firstMigration), true, "migration.sql belum ada");
-  return readFileSync(firstMigration, "utf8");
+  return dirs
+    .map((name) => {
+      const file = path.join(migrationsPath, name, "migration.sql");
+      return existsSync(file) ? readFileSync(file, "utf8") : "";
+    })
+    .join("\n");
 }
 
-test("migrasi awal dari nol mencakup semua entitas PRD bagian 7", () => {
+function loadFase8Migration(): string {
+  const dirs = readdirSync(migrationsPath, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => name.includes("fase8_better_auth"))
+    .sort();
+  assert.equal(dirs.length, 1, "Migrasi Fase 8 belum ada");
+  return readFileSync(path.join(migrationsPath, dirs[0], "migration.sql"), "utf8");
+}
+
+test("migrasi dari nol mencakup semua entitas PRD bagian 7", () => {
   const schema = readFileSync(schemaPath, "utf8");
-  const migration = loadInitialMigration();
+  const migration = loadAllMigrations();
   const entities = [
     "Member",
-    "MemberAccount",
+    "User",
+    "Account",
+    "AuthSession",
+    "Verification",
     "Membership",
     "Renewal",
     "PrivateTraining",
@@ -42,7 +58,6 @@ test("migrasi awal dari nol mencakup semua entitas PRD bagian 7", () => {
     "QrToken",
     "Transaction",
     "Expense",
-    "AdminUser",
     "AuditLog",
   ];
 
@@ -55,19 +70,21 @@ test("migrasi awal dari nol mencakup semua entitas PRD bagian 7", () => {
     assert.match(
       migration,
       new RegExp(`CREATE TABLE "${entity}" \\(`),
-      `Tabel ${entity} belum ada di migrasi awal`,
+      `Tabel ${entity} belum ada di migrasi`,
     );
   }
 });
 
-test("migrasi awal memiliki constraint unik absensi, token QR, dan akun member", () => {
-  const migration = loadInitialMigration();
+test("migrasi memiliki constraint unik absensi, token QR, sesi, dan akun", () => {
+  const migration = loadAllMigrations();
 
   for (const indexName of [
     "Attendance_memberId_sessionId_key",
     "QrToken_token_key",
-    "MemberAccount_email_key",
-    "MemberAccount_username_key",
+    "User_email_key",
+    "User_username_key",
+    "User_memberId_key",
+    "AuthSession_token_key",
   ]) {
     assert.match(
       migration,
@@ -77,30 +94,37 @@ test("migrasi awal memiliki constraint unik absensi, token QR, dan akun member",
   }
 });
 
-test("migrasi Fase 7 menambah field form Visit (kelas, tanggal lahir, jenis kelamin)", () => {
-  const dirs = readdirSync(migrationsPath, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-  const allSql = dirs
-    .map((name) => {
-      const file = path.join(migrationsPath, name, "migration.sql");
-      return existsSync(file) ? readFileSync(file, "utf8") : "";
-    })
-    .join("\n");
+test("migrasi Fase 8 memindahkan AdminUser/MemberAccount ke User dan Account", () => {
+  const migration = loadFase8Migration();
+  assert.match(migration, /INSERT INTO "User"/);
+  assert.match(migration, /INSERT INTO "Account"/);
+  assert.match(migration, /'credential'/);
+  assert.match(migration, /DROP TABLE "MemberAccount"/);
+  assert.match(migration, /DROP TABLE "AdminUser"/);
+  assert.match(migration, /"adminId"\) REFERENCES "User"\("id"\)/);
+});
 
-  for (const column of ['"birthDate" DATE NOT NULL', '"gender" TEXT NOT NULL', '"classId" TEXT NOT NULL']) {
-    assert.match(allSql, new RegExp(`ADD COLUMN ${column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+test("migrasi Fase 7 menambah field form Visit (kelas, tanggal lahir, jenis kelamin)", () => {
+  const migration = loadAllMigrations();
+  for (const column of [
+    '"birthDate" DATE NOT NULL',
+    '"gender" TEXT NOT NULL',
+    '"classId" TEXT NOT NULL',
+  ]) {
+    assert.match(
+      migration,
+      new RegExp(`ADD COLUMN ${column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+    );
   }
 });
 
-test("seed berisi kelas Boxing/Muay Thai dan Super Admin dengan hash password", () => {
+test("seed hanya membuat kelas Boxing/Muay Thai tanpa kredensial Admin dari env", () => {
   const seed = readFileSync(seedPath, "utf8");
   assert.match(seed, /"Boxing"/);
   assert.match(seed, /"Muay Thai"/);
-  assert.match(seed, /SUPER_ADMIN/);
-  assert.match(seed, /ADMIN_PASSWORD_HASH/);
-  assert.match(seed, /isValidPasswordHash/);
-  assert.match(seed, /passwordHash/);
-  assert.doesNotMatch(seed, /ADMIN_PASSWORD["']/);
+  assert.doesNotMatch(
+    seed,
+    /process\.env\.ADMIN|ADMIN_(NAME|EMAIL|USERNAME|PASSWORD_HASH|ROLE)|SESSION_SECRET/,
+  );
+  assert.doesNotMatch(seed, /prisma\.user|prisma\.account|tx\.user|tx\.account/);
 });

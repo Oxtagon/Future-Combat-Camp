@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
 import { hashPassword } from "@/lib/auth/password";
@@ -92,7 +93,7 @@ export async function registerMember(body: Record<string, unknown>) {
   const input = validateRegistrationInput(body);
   await requireActiveClass(input.classId);
 
-  const existing = await prisma.memberAccount.findFirst({
+  const existing = await prisma.user.findFirst({
     where: { email: { equals: input.email, mode: "insensitive" } },
     select: { id: true },
   });
@@ -101,6 +102,8 @@ export async function registerMember(body: Record<string, unknown>) {
   }
 
   try {
+    const userId = randomUUID();
+    const passwordHash = await hashPassword(input.password);
     const member = await prisma.member.create({
       data: {
         name: input.name,
@@ -113,9 +116,18 @@ export async function registerMember(body: Record<string, unknown>) {
         status: "PENDING",
         account: {
           create: {
+            id: userId,
+            name: input.name,
             email: input.email,
-            passwordHash: hashPassword(input.password),
+            role: "MEMBER",
             status: "PENDING",
+            accounts: {
+              create: {
+                accountId: userId,
+                providerId: "credential",
+                password: passwordHash,
+              },
+            },
           },
         },
       },

@@ -7,16 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum AdminRole {
-  ADMIN
-  SUPER_ADMIN
-}
-
-enum AdminStatus {
-  ACTIVE
-  INACTIVE
-}
-
 enum ApprovalStatus {
   PENDING
   APPROVED
@@ -103,7 +93,7 @@ model Member {
   class           Class           @relation(fields: [classId], references: [id], onDelete: Restrict)
   registeredAt    DateTime        @default(now()) @db.Date
   status          ApprovalStatus  @default(PENDING)
-  account         MemberAccount?
+  account         User?
   memberships     Membership[]
   renewals        Renewal[]
   privateTrainings PrivateTraining[]
@@ -113,14 +103,73 @@ model Member {
   @@index([classId])
 }
 
-model MemberAccount {
-  id           String         @id @default(cuid())
-  memberId     String         @unique
-  member       Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  email        String?        @unique
-  username     String?        @unique
-  passwordHash String
-  status       ApprovalStatus @default(PENDING)
+model User {
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @unique
+  emailVerified   Boolean  @default(false)
+  image           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  role            String   @default("MEMBER")
+  status          String   @default("PENDING")
+  username        String?  @unique
+  displayUsername String?
+  memberId        String?  @unique
+  member          Member?  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  sessions         AuthSession[]
+  accounts         Account[]
+  attendances      Attendance[]     @relation("AttendanceAdmin")
+  renewals         Renewal[]        @relation("RenewalAdmin")
+  privateTrainings PrivateTraining[] @relation("PrivateTrainingAdmin")
+  scheduleChanges  ScheduleChange[] @relation("ScheduleChangeAdmin")
+  expenses         Expense[]        @relation("ExpenseAdmin")
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }
 
 model Membership {
@@ -144,7 +193,7 @@ model Renewal {
   status          ApprovalStatus  @default(PENDING)
   submittedAt     DateTime        @default(now())
   adminId         String?
-  admin           AdminUser?      @relation("RenewalAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  admin           User?           @relation("RenewalAdmin", fields: [adminId], references: [id], onDelete: SetNull)
   rejectionReason String?
   transactionId   String?         @unique
   transaction     Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
@@ -166,7 +215,7 @@ model PrivateTraining {
   status          ApprovalStatus @default(PENDING)
   submittedAt     DateTime       @default(now())
   adminId         String?
-  admin           AdminUser?     @relation("PrivateTrainingAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  admin           User?          @relation("PrivateTrainingAdmin", fields: [adminId], references: [id], onDelete: SetNull)
   rejectionReason String?
   decidedAt       DateTime?
 
@@ -183,7 +232,7 @@ model ScheduleChange {
   replacementSession    Session?          @relation("ScheduleChangeReplacement", fields: [replacementSessionId], references: [id], onDelete: SetNull)
   reason                String
   adminId               String
-  admin                 AdminUser         @relation("ScheduleChangeAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin                 User              @relation("ScheduleChangeAdmin", fields: [adminId], references: [id], onDelete: Restrict)
   createdAt             DateTime          @default(now())
 
   @@index([originalSessionId])
@@ -257,7 +306,7 @@ model Attendance {
   qrToken   QrToken?         @relation(fields: [qrTokenId], references: [id], onDelete: SetNull)
   status    AttendanceStatus @default(PENDING)
   adminId   String?
-  admin     AdminUser?       @relation("AttendanceAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  admin     User?            @relation("AttendanceAdmin", fields: [adminId], references: [id], onDelete: SetNull)
 
   @@unique([memberId, sessionId])
   @@index([sessionId])
@@ -300,24 +349,9 @@ model Expense {
   amount      Int
   proof       String?
   adminId     String
-  admin       AdminUser @relation("ExpenseAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin       User      @relation("ExpenseAdmin", fields: [adminId], references: [id], onDelete: Restrict)
 
   @@index([date])
-}
-
-model AdminUser {
-  id               String           @id @default(cuid())
-  name             String
-  email            String?          @unique
-  username         String?          @unique
-  passwordHash     String
-  role             AdminRole
-  status           AdminStatus      @default(ACTIVE)
-  attendances      Attendance[]     @relation("AttendanceAdmin")
-  renewals         Renewal[]        @relation("RenewalAdmin")
-  privateTrainings PrivateTraining[] @relation("PrivateTrainingAdmin")
-  scheduleChanges  ScheduleChange[] @relation("ScheduleChangeAdmin")
-  expenses         Expense[]        @relation("ExpenseAdmin")
 }
 
 model AuditLog {

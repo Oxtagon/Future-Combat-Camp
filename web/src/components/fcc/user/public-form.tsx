@@ -211,7 +211,7 @@ function formatDateLabel(value: string): string {
     : "Pilih Tanggal";
 }
 
-export function PublicDateField({ id, value, onChange, className }: { id: string; value: string; onChange: (value: string) => void; className?: string }) {
+export function PublicDateField({ id, value, onChange, className, description = "Geser roda untuk memilih tanggal lahir" }: { id: string; value: string; onChange: (value: string) => void; className?: string; description?: string }) {
   const [open, setOpen] = useState(false);
   const [draftDate, setDraftDate] = useState<Date | undefined>(() => parseDateValue(value) ?? undefined);
   const label = formatDateLabel(value);
@@ -244,7 +244,7 @@ export function PublicDateField({ id, value, onChange, className }: { id: string
             <div className="flex items-start justify-between gap-3">
               <div>
                 <SheetTitle className="text-xl font-extrabold tracking-tight">Pilih Tanggal</SheetTitle>
-                <SheetDescription className="mt-1 text-sm text-[#6d7994]">Geser roda untuk memilih tanggal lahir</SheetDescription>
+                <SheetDescription className="mt-1 text-sm text-[#6d7994]">{description}</SheetDescription>
               </div>
               <SheetClose render={<button type="button" aria-label="Tutup pemilih tanggal" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9]" />}>
                 <X className="size-5" />

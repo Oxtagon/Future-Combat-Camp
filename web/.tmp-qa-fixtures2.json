@@ -1,0 +1,27 @@
+{
+  "adminUserId": "cmy1dnj1g0000as30d6ta6tkk",
+  "adminEmail": "qa-feedback-admin-20261224fb2@example.test",
+  "memberId": "cmy1dnj8b0002as30s43tvr4u",
+  "sessionIds": [
+    "cmy1dnj9j0003as30lfo8p8hy",
+    "cmy1dnjau0004as30r352d8b2",
+    "cmy1dnjby0005as30ofyehd9b",
+    "cmy1dnjcr0006as30sq0k7ivu",
+    "cmy1dnjdq0007as303q0twaj5"
+  ],
+  "attendanceIds": [
+    "cmy1dnjf50008as30ga1f9q3e",
+    "cmy1dnjgg0009as30im5cnb84",
+    "cmy1dnjhl000aas306ix8f8jq",
+    "cmy1dnjif000bas30wmnqju4o",
+    "cmy1dnjja000cas30jk9q5kc8"
+  ],
+  "visitIds": [
+    "cmy1dnjka000das30agjv6i48",
+    "cmy1dnjls000eas30e7651yc6"
+  ],
+  "replacementSessionId": "cmy1dnjmq000fas30ik7nv3tr",
+  "scheduleChangeId": "cmy1dnjo0000gas3060c4hqd6",
+  "boxingId": "cmxwufcyx0000kc305hh8yk37",
+  "muayThaiId": "cmxwufd4p0001kc30rhxdii2g"
+}

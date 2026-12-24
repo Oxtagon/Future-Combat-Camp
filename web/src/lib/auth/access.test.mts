@@ -2,80 +2,49 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const accessHref = new URL("./access.ts", import.meta.url).href;
-const sessionHref = new URL("./session.ts", import.meta.url).href;
-const SECRET = "test-session-secret-yang-panjangnya-lebih-dari-32-karakter";
-
-async function withSecret<T>(run: () => Promise<T>): Promise<T> {
-  const previous = process.env.SESSION_SECRET;
-  process.env.SESSION_SECRET = SECRET;
-  try {
-    return await run();
-  } finally {
-    if (previous === undefined) delete process.env.SESSION_SECRET;
-    else process.env.SESSION_SECRET = previous;
-  }
-}
 
 test("route Admin tanpa login ditolak, Admin biasa ditolak di route Super Admin", async () => {
-  const { authorizePath, canAccessSuperAdmin } = await import(accessHref);
-  const { createSessionToken, verifySessionToken } = await import(sessionHref);
+  const {
+    authorizePath,
+    canAccessDashboard,
+    canAccessSuperAdmin,
+  } = await import(accessHref);
 
-  await withSecret(async () => {
-    assert.equal(authorizePath("/dashboard", null), "login");
-    assert.equal(authorizePath("/dashboard/member", null), "login");
+  assert.equal(authorizePath("/dashboard", null), "login");
+  assert.equal(authorizePath("/dashboard/member", null), "login");
 
-    const adminSession = verifySessionToken(
-      createSessionToken("Admin", "admin-1"),
-    );
-    const superAdminSession = verifySessionToken(
-      createSessionToken("Super Admin", "sa-1"),
-    );
-    assert.ok(adminSession);
-    assert.ok(superAdminSession);
+  const admin = { role: "Admin" };
+  const superAdmin = { role: "Super Admin" };
 
-    assert.equal(authorizePath("/dashboard", adminSession), "allow");
-    assert.equal(authorizePath("/dashboard/keuangan", adminSession), "allow");
-    assert.equal(authorizePath("/dashboard", superAdminSession), "allow");
+  assert.equal(canAccessDashboard(admin), true);
+  assert.equal(canAccessDashboard(superAdmin), true);
+  assert.equal(authorizePath("/dashboard", admin), "allow");
+  assert.equal(authorizePath("/dashboard/keuangan", admin), "allow");
+  assert.equal(authorizePath("/dashboard", superAdmin), "allow");
 
-    // Route khusus Super Admin (mis. /api/admin/audit-logs) memakai canAccessSuperAdmin.
-    assert.equal(
-      canAccessSuperAdmin({ role: "Admin" }),
-      false,
-      "Admin biasa harus ditolak di route Super Admin",
-    );
-    assert.equal(canAccessSuperAdmin({ role: "Super Admin" }), true);
-    assert.equal(canAccessSuperAdmin(null), false);
-  });
+  assert.equal(canAccessSuperAdmin(admin), false);
+  assert.equal(canAccessSuperAdmin(superAdmin), true);
+  assert.equal(canAccessSuperAdmin(null), false);
 });
 
 test("route Member tanpa login ditolak, Member ditolak di route Admin", async () => {
-  const { authorizePath } = await import(accessHref);
-  const { createSessionToken, verifySessionToken } = await import(sessionHref);
+  const { authorizePath, canAccessMember } = await import(accessHref);
+  const member = { role: "Member" };
+  const admin = { role: "Admin" };
 
-  await withSecret(async () => {
-    assert.equal(authorizePath("/user", null), "login");
-    assert.equal(authorizePath("/user/profil", null), "login");
+  assert.equal(authorizePath("/user", null), "login");
+  assert.equal(authorizePath("/user/profil", null), "login");
+  assert.equal(canAccessMember(member), true);
+  assert.equal(canAccessMember(admin), false);
 
-    const memberSession = verifySessionToken(
-      createSessionToken("Member", "member-1"),
-    );
-    const adminSession = verifySessionToken(
-      createSessionToken("Admin", "admin-1"),
-    );
-    assert.ok(memberSession);
-    assert.ok(adminSession);
+  assert.equal(authorizePath("/user", member), "allow");
+  assert.equal(authorizePath("/user/jadwal", member), "allow");
 
-    assert.equal(authorizePath("/user", memberSession), "allow");
-    assert.equal(authorizePath("/user/jadwal", memberSession), "allow");
+  assert.equal(authorizePath("/dashboard", member), "login");
+  assert.equal(authorizePath("/dashboard/member", member), "login");
 
-    // Member tidak boleh masuk route Admin.
-    assert.equal(authorizePath("/dashboard", memberSession), "login");
-    assert.equal(authorizePath("/dashboard/member", memberSession), "login");
-
-    // Admin tidak boleh masuk route Member (BR-12).
-    assert.equal(authorizePath("/user", adminSession), "forbidden");
-    assert.equal(authorizePath("/user/profil", adminSession), "forbidden");
-  });
+  assert.equal(authorizePath("/user", admin), "forbidden");
+  assert.equal(authorizePath("/user/profil", admin), "forbidden");
 });
 
 test("route publik tidak terganggu guard", async () => {

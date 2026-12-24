@@ -1,38 +1,39 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { tryRecordAuditLog } from "@/lib/auth/audit";
+import { accountAuditSnapshot, tryRecordAuditLog } from "@/lib/auth/audit";
+import { getAuth } from "@/lib/auth/auth";
 import {
-  ADMIN_SESSION_COOKIE,
-  verifyAdminSessionToken,
-} from "@/lib/auth/session";
+  copyAuthCookies,
+  getSessionAccountFromRequest,
+} from "@/lib/auth/server";
 
 export async function POST(request: NextRequest) {
-  const session = verifyAdminSessionToken(
-    request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
-  );
+  try {
+    const account = await getSessionAccountFromRequest(request);
+    if (account?.kind === "admin") {
+      await tryRecordAuditLog({
+        actorType: "ADMIN",
+        actorId: account.id,
+        activity: "ADMIN_LOGOUT",
+        object: `User:${account.id}`,
+        after: accountAuditSnapshot(account),
+      });
+    }
 
-  if (session) {
-    await tryRecordAuditLog({
-      actorType: "ADMIN",
-      actorId: session.sub,
-      activity: "ADMIN_LOGOUT",
-      object: `AdminUser:${session.sub}`,
+    const authResponse = await getAuth().api.signOut({
+      headers: request.headers,
+      asResponse: true,
     });
+    const response = NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    copyAuthCookies(authResponse, response);
+    return response;
+  } catch {
+    console.error("Logout Admin gagal.");
+    return NextResponse.json(
+      { error: "Logout belum dapat diproses." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
-
-  const response = NextResponse.json(
-    { ok: true },
-    { headers: { "Cache-Control": "no-store" } },
-  );
-  response.cookies.set({
-    name: ADMIN_SESSION_COOKIE,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-    expires: new Date(0),
-  });
-
-  return response;
 }

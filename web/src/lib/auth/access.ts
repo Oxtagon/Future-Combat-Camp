@@ -1,4 +1,4 @@
-import { isAdminRole, isMemberRole, type AuthRole } from "./session";
+import { isAdminRole, isMemberRole, type AuthRole } from "./roles";
 
 export type PathAccess = "allow" | "login" | "forbidden";
 

@@ -14,10 +14,10 @@ const validation = await import(apiHref("validation.ts"));
 const { hashPassword } = await import(apiHref("../auth/password.ts"));
 
 const testStartedAt = new Date();
-const testAdmin = await prisma.adminUser.findFirst({
+const testAdmin = await prisma.user.findFirst({
   where: { role: "SUPER_ADMIN", status: "ACTIVE" },
 });
-if (!testAdmin) throw new Error("Super Admin seed tidak ditemukan untuk test.");
+if (!testAdmin) throw new Error("Super Admin di database tidak ditemukan untuk test.");
 
 const classIds: string[] = [];
 const memberIds: string[] = [];
@@ -51,6 +51,8 @@ async function createApprovedMember(
   const period = validation.membershipPeriod(now, 1);
   const startDate = options.startDate ?? period.startDate;
   const endDate = options.endDate ?? period.endDate;
+  const userId = randomUUID();
+  const passwordHash = await hashPassword("password123");
   const member = await prisma.member.create({
     data: {
       name: `Test ${suffix}`,
@@ -62,7 +64,20 @@ async function createApprovedMember(
       classId,
       status: "APPROVED",
       account: {
-        create: { email, passwordHash: hashPassword("password123"), status: "APPROVED" },
+        create: {
+          id: userId,
+          name: `Test ${suffix}`,
+          email,
+          role: "MEMBER",
+          status: "APPROVED",
+          accounts: {
+            create: {
+              accountId: userId,
+              providerId: "credential",
+              password: passwordHash,
+            },
+          },
+        },
       },
       ...(active
         ? {
@@ -129,7 +144,6 @@ after(async () => {
     await prisma.renewal.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.privateTraining.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.membership.deleteMany({ where: { memberId: { in: memberIds } } });
-    await prisma.memberAccount.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.member.deleteMany({ where: { id: { in: memberIds } } });
   }
   if (sessionIds.length > 0) {
@@ -186,14 +200,24 @@ test("validasi pendaftaran publik dan simpan Pending + hash password", async () 
   memberIds.push(created.id);
   assert.equal(created.status, "PENDING");
 
-  const stored = await prisma.memberAccount.findUnique({
+  const stored = await prisma.user.findUnique({
     where: { memberId: created.id },
-    select: { passwordHash: true, status: true, email: true },
+    select: {
+      status: true,
+      email: true,
+      accounts: {
+        where: { providerId: "credential" },
+        select: { password: true },
+      },
+    },
   });
   assert.ok(stored);
   assert.equal(stored.status, "PENDING");
-  assert.notEqual(stored.passwordHash, base.password);
-  assert.match(stored.passwordHash, /^scrypt:/);
+  assert.equal(stored.email, base.email);
+  const passwordHash = stored.accounts[0]?.password;
+  assert.ok(passwordHash);
+  assert.notEqual(passwordHash, base.password);
+  assert.match(passwordHash, /^[0-9a-f]{32}:[0-9a-f]{128}$/);
 
   const status = await publicApi.getRegistrationStatus(created.id);
   assert.equal(status.status, "PENDING");

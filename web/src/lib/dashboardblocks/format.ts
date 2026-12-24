@@ -106,6 +106,25 @@ function formatCurrency(value: number, options: CurrencyOptions = {}) {
   }).format(value)
 }
 
+const CENT_SIGNS: Record<string, string> = {
+  AUD: '¢',
+  CAD: '¢',
+  EUR: 'c',
+  GBP: 'p',
+  NZD: '¢',
+  USD: '¢',
+}
+
+/** Hundredths of one unit of a currency, whole: `15¢`, `15p`, `−12¢`; from 100 up, as money: `$1.12`. A currency with no sign for them here gives a percentage. */
+function formatCents(value: number, currency = 'USD') {
+  const cents = Math.round(value)
+  const minus = cents < 0 ? MINUS : ''
+  const size = Math.abs(cents)
+  const sign = CENT_SIGNS[currency]
+  if (!sign) return `${minus}${formatPercent(size / 100)}`
+  return `${minus}${size < 100 ? `${size}${sign}` : formatCurrency(size / 100, { currency, precision: 'exact' })}`
+}
+
 const ordinalRules = new Intl.PluralRules(LOCALE, { type: 'ordinal' })
 const ordinalSuffixes: Record<Intl.LDMLPluralRule, string> = {
   few: 'rd',
@@ -137,8 +156,12 @@ function formatPercent(ratio: number, options: FormatOptions = {}) {
   )
 }
 
-/** One part's share of a whole: `<0.1%` for a sliver, and a second decimal between 99% and 100%, where `99.5%` can't tell `99.46%` from `99.54%`. */
-function formatShare(ratio: number) {
+/** One part's share of a whole: `<0.1%` for a sliver, and a second decimal between 99% and 100%, where `99.5%` can't tell `99.46%` from `99.54%`. `whole` rounds to a whole percent, `<1%` for a sliver. */
+function formatShare(ratio: number, { whole = false }: { whole?: boolean } = {}) {
+  if (whole) {
+    if (ratio > 0 && ratio < 0.005) return `<${formatPercent(0.01)}`
+    return formatPercent(ratio, { maximumFractionDigits: 0 })
+  }
   if (ratio > 0 && ratio < 0.001) return `<${formatPercent(0.001)}`
   return formatPercent(ratio, {
     maximumFractionDigits: ratio > 0.99 && ratio < 1 ? 2 : 1,
@@ -159,7 +182,7 @@ function formatMultiple(value: number) {
 /** Percentage points: `1.2 pts`, `1 pt`. */
 function formatPoints(value: number, options: FormatOptions = {}) {
   const text = formatNumber(value, options)
-  return `${text} ${Math.abs(value) === 1 ? 'pt' : 'pts'}`
+  return `${text} ${Math.abs(Number(text)) === 1 ? 'pt' : 'pts'}`
 }
 
 const dateCache = new Map<string, Intl.DateTimeFormat>()
@@ -542,9 +565,11 @@ interface DurationOptions {
   smallest?: 'millisecond' | 'minute'
   /** `rough` gives one unit up to days, with one decimal under 10, for a typical wait such as a median: `6 min`, `4.5 h`, `1.8 days`. @default 'exact' */
   style?: 'exact' | 'rough'
+  /** With `rough`, keeps a decimal from 10 days up as well, where a tenth of a day matters: `12.6 days`. @default false */
+  tenthsOfDays?: boolean
 }
 
-function roughDuration(ms: number) {
+function roughDuration(ms: number, tenthsOfDays: boolean) {
   const units: [number, string, string][] = [
     [86_400_000, 'day', 'days'],
     [3_600_000, 'h', 'h'],
@@ -553,16 +578,21 @@ function roughDuration(ms: number) {
   ]
   const [size, one, many] = units.find(([size]) => ms >= size) ?? units[units.length - 1]
   const amount = ms / size
-  const value = amount < 10 ? Math.floor(amount * 10) / 10 : Math.floor(amount)
+  const tenths = amount < 10 || (tenthsOfDays && one === 'day')
+  const value = tenths ? Math.floor(amount * 10) / 10 : Math.floor(amount)
   return `${value}\u00a0${value === 1 ? one : many}`
 }
 
 /** A length of time from milliseconds, for thinking, tool calls and runs: `640 ms`, `4.2 s`, `2 min 5 s`, `1 h 20 min`; or roughly, `1.8 days`. */
 function formatDuration(
   ms: number,
-  { smallest = 'millisecond', style = 'exact' }: DurationOptions = {},
+  {
+    smallest = 'millisecond',
+    style = 'exact',
+    tenthsOfDays = false,
+  }: DurationOptions = {},
 ) {
-  if (style === 'rough') return roughDuration(ms)
+  if (style === 'rough') return roughDuration(ms, tenthsOfDays)
   const unit = (value: number, name: string) => `${value}\u00a0${name}`
   if (smallest === 'minute' && ms < 60_000) return unit(0, 'min')
   if (ms < 1000) return unit(Math.floor(ms), 'ms')
@@ -604,6 +634,7 @@ export {
   addDays,
   dayIn,
   daysBetween,
+  formatCents,
   formatCompact,
   formatCount,
   formatCountdown,

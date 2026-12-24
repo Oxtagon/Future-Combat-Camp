@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
@@ -61,7 +62,7 @@ export async function createMemberByAdmin(
     throw new ApiError(422, "Kelas tidak ditemukan atau tidak aktif.");
   }
 
-  const duplicate = await prisma.memberAccount.findFirst({
+  const duplicate = await prisma.user.findFirst({
     where: {
       OR: [
         { email: { equals: input.email, mode: "insensitive" } },
@@ -73,6 +74,8 @@ export async function createMemberByAdmin(
   if (duplicate) throw new ApiError(409, "Email atau username sudah terdaftar.");
 
   try {
+    const userId = randomUUID();
+    const passwordHash = await hashPassword(input.password);
     const member = await prisma.member.create({
       data: {
         name: input.name,
@@ -85,10 +88,20 @@ export async function createMemberByAdmin(
         status: "PENDING",
         account: {
           create: {
+            id: userId,
+            name: input.name,
             email: input.email,
             username,
-            passwordHash: hashPassword(input.password),
+            displayUsername: username,
+            role: "MEMBER",
             status: "PENDING",
+            accounts: {
+              create: {
+                accountId: userId,
+                providerId: "credential",
+                password: passwordHash,
+              },
+            },
           },
         },
       },
@@ -150,8 +163,10 @@ export async function updateMemberProfile(
   now = new Date(),
 ) {
   const data: Prisma.MemberUpdateInput = {};
+  let nextName: string | undefined;
   if (body.name !== undefined) {
-    data.name = requiredString(body.name, "Nama", { min: 2, max: 120 });
+    nextName = requiredString(body.name, "Nama", { min: 2, max: 120 });
+    data.name = nextName;
   }
   if (body.phone !== undefined) {
     data.phone = requiredPhone(body.phone);
@@ -177,8 +192,8 @@ export async function updateMemberProfile(
   });
   if (!existing) throw new ApiError(404, "Member tidak ditemukan.");
 
-  if (nextEmail && nextEmail !== existing.email.toLowerCase()) {
-    const duplicate = await prisma.memberAccount.findFirst({
+  if (nextEmail) {
+    const duplicate = await prisma.user.findFirst({
       where: {
         email: { equals: nextEmail, mode: "insensitive" },
         ...(existing.account ? { id: { not: existing.account.id } } : {}),
@@ -186,7 +201,22 @@ export async function updateMemberProfile(
       select: { id: true },
     });
     if (duplicate) throw new ApiError(409, "Email sudah digunakan akun lain.");
-    data.email = nextEmail;
+    if (nextEmail !== existing.email.toLowerCase()) {
+      data.email = nextEmail;
+    }
+  }
+
+  const accountUpdate: { email?: string; name?: string } = {};
+  if (existing.account) {
+    if (
+      nextEmail &&
+      nextEmail !== existing.account.email.toLowerCase()
+    ) {
+      accountUpdate.email = nextEmail;
+    }
+    if (nextName && nextName !== existing.account.name) {
+      accountUpdate.name = nextName;
+    }
   }
 
   try {
@@ -194,10 +224,10 @@ export async function updateMemberProfile(
       if (Object.keys(data).length > 0) {
         await tx.member.update({ where: { id: memberId }, data });
       }
-      if (nextEmail && existing.account && nextEmail !== existing.account.email?.toLowerCase()) {
-        await tx.memberAccount.update({
+      if (existing.account && Object.keys(accountUpdate).length > 0) {
+        await tx.user.update({
           where: { id: existing.account.id },
-          data: { email: nextEmail },
+          data: accountUpdate,
         });
       }
     });
@@ -274,7 +304,7 @@ export async function decideMemberRegistration(
 
     if (decision === "REJECTED") {
       await tx.member.update({ where: { id: memberId }, data: { status: "REJECTED" } });
-      await tx.memberAccount.updateMany({
+      await tx.user.updateMany({
         where: { memberId },
         data: { status: "REJECTED" },
       });
@@ -289,7 +319,7 @@ export async function decideMemberRegistration(
     const period = membershipPeriod(start, 1);
 
     await tx.member.update({ where: { id: memberId }, data: { status: "APPROVED" } });
-    await tx.memberAccount.updateMany({
+    await tx.user.updateMany({
       where: { memberId },
       data: { status: "APPROVED" },
     });

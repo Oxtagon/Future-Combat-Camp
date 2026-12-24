@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Clock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Clock } from "lucide-react";
 import gsap from "gsap";
 import { MockQr } from "@/components/fcc/user/mock-qr";
 import {
@@ -11,46 +11,74 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useRotatingCode } from "@/hooks/use-rotating-code";
+import { formatDateLongId } from "@/lib/date";
 import {
-  userMember,
-  userQrBaseCode,
-  userToday,
-  type UserSession,
-} from "@/lib/data/user";
+  apiDateOnly,
+  formatTimeRange,
+  type AttendanceQrView,
+} from "@/lib/member";
 
 export function QrSheet({
   open,
   onOpenChange,
-  session,
+  qr,
+  memberName,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  session: UserSession;
+  qr: AttendanceQrView | null;
+  memberName: string;
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open && Boolean(qr)} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         showCloseButton={false}
         data-lenis-prevent=""
         className="mx-auto max-h-[calc(100svh-1rem)] max-w-[480px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[2.5rem] border-0 bg-white px-5 pb-8 pt-4 text-[#101633] shadow-[0_-20px_60px_rgba(8,18,74,0.24)]"
       >
-        <QrSheetBody session={session} onOpenChange={onOpenChange} />
+        {qr ? (
+          <QrSheetBody
+            qr={qr}
+            memberName={memberName}
+            onOpenChange={onOpenChange}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
+function formatCountdown(seconds: number) {
+  const safeSeconds = Math.max(0, seconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
 function QrSheetBody({
-  session,
+  qr,
+  memberName,
   onOpenChange,
 }: {
-  session: UserSession;
+  qr: AttendanceQrView;
+  memberName: string;
   onOpenChange: (open: boolean) => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const { code, secondsLeft, progress } = useRotatingCode(userQrBaseCode);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const createdAtMs = new Date(qr.qr.createdAt).getTime();
+  const expiresAtMs = new Date(qr.qr.expiresAt).getTime();
+  const remainingMs = Math.max(0, expiresAtMs - nowMs);
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+  const durationMs = Math.max(1, expiresAtMs - createdAtMs);
+  const progress = Math.min(1, Math.max(0, remainingMs / durationMs));
+  const expired = remainingMs <= 0;
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const content = contentRef.current;
@@ -218,23 +246,25 @@ function QrSheetBody({
         <div data-qr-handle className="mx-auto h-1.5 w-12 rounded-full bg-[#c8d4e8]" />
         <SheetTitle className="sr-only">QR Absen</SheetTitle>
         <SheetDescription className="sr-only">
-          Tunjukkan ke admin saat tiba · kode berganti tiap 1 menit
+          Tunjukkan ke admin saat tiba · QR memiliki batas waktu
         </SheetDescription>
       </SheetHeader>
 
       <div data-qr-card className="mt-4 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
         <MockQr
-          value={code}
+          value={qr.qr.token}
           className="mx-auto max-w-[240px] rounded-2xl"
-          label={`QR absen ${userMember.name}`}
+          label={`QR absen ${memberName}`}
         />
         <div className="mt-4 text-center">
-          <p className="text-base font-extrabold">{userMember.name}</p>
+          <p className="text-base font-extrabold">{memberName}</p>
           <p className="mt-1 text-sm text-[#6d7994]">
-            Muay Thai · {session.label} · {userToday.fullDate}
+            {qr.session.class.jenis} ·{" "}
+            {formatTimeRange(qr.session.startTime, qr.session.endTime)} ·{" "}
+            {formatDateLongId(apiDateOnly(qr.session.date))}
           </p>
           <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
-            {code}
+            {qr.qr.token}
           </p>
           <div className="mx-auto mt-2 h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[#dbe4ff]">
             <div
@@ -243,15 +273,27 @@ function QrSheetBody({
             />
           </div>
           <p className="mt-1.5 text-xs text-[#6d7994]">
-            Kode unik berganti dalam {secondsLeft} detik
+            {expired
+              ? "QR kedaluwarsa. Kembali ke Beranda untuk membuat QR baru."
+              : `Berlaku ${formatCountdown(secondsLeft)}`}
           </p>
         </div>
       </div>
 
       <div data-qr-status className="mt-5 flex justify-center">
-        <span className="flex items-center gap-2 rounded-full bg-[#eef3ff] px-4 py-2 text-sm font-semibold text-[#58688b]">
-          <Clock className="size-4" />
-          Menunggu dipindai admin
+        <span
+          className={
+            expired
+              ? "flex items-center gap-2 rounded-full bg-[#fff1f2] px-4 py-2 text-sm font-semibold text-[#b52835]"
+              : "flex items-center gap-2 rounded-full bg-[#eef3ff] px-4 py-2 text-sm font-semibold text-[#58688b]"
+          }
+        >
+          {expired ? (
+            <AlertCircle className="size-4" />
+          ) : (
+            <Clock className="size-4" />
+          )}
+          {expired ? "QR kedaluwarsa" : "Menunggu dipindai admin"}
         </span>
       </div>
     </div>

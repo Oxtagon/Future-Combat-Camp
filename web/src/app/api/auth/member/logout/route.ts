@@ -1,39 +1,39 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { tryRecordAuditLog } from "@/lib/auth/audit";
+import { accountAuditSnapshot, tryRecordAuditLog } from "@/lib/auth/audit";
+import { getAuth } from "@/lib/auth/auth";
 import {
-  MEMBER_SESSION_COOKIE,
-  verifySessionToken,
-  isMemberRole,
-} from "@/lib/auth/session";
+  copyAuthCookies,
+  getSessionAccountFromRequest,
+} from "@/lib/auth/server";
 
 export async function POST(request: NextRequest) {
-  const session = verifySessionToken(
-    request.cookies.get(MEMBER_SESSION_COOKIE)?.value,
-  );
+  try {
+    const account = await getSessionAccountFromRequest(request);
+    if (account?.kind === "member") {
+      await tryRecordAuditLog({
+        actorType: "MEMBER",
+        actorId: account.id,
+        activity: "MEMBER_LOGOUT",
+        object: `User:${account.id}`,
+        after: accountAuditSnapshot(account),
+      });
+    }
 
-  if (session && isMemberRole(session.role)) {
-    await tryRecordAuditLog({
-      actorType: "MEMBER",
-      actorId: session.sub,
-      activity: "MEMBER_LOGOUT",
-      object: `MemberAccount:${session.sub}`,
+    const authResponse = await getAuth().api.signOut({
+      headers: request.headers,
+      asResponse: true,
     });
+    const response = NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    copyAuthCookies(authResponse, response);
+    return response;
+  } catch {
+    console.error("Logout Member gagal.");
+    return NextResponse.json(
+      { error: "Logout belum dapat diproses." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
-
-  const response = NextResponse.json(
-    { ok: true },
-    { headers: { "Cache-Control": "no-store" } },
-  );
-  response.cookies.set({
-    name: MEMBER_SESSION_COOKIE,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-    expires: new Date(0),
-  });
-
-  return response;
 }

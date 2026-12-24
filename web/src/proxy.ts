@@ -1,43 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authorizePath } from "@/lib/auth/access";
-import {
-  ADMIN_SESSION_COOKIE,
-  MEMBER_SESSION_COOKIE,
-  isAdminRole,
-  isMemberRole,
-  verifySessionToken,
-} from "@/lib/auth/session";
+import { getSessionAccountFromRequest } from "@/lib/auth/server";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  let account = null;
 
-  const adminCandidate = verifySessionToken(
-    request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
-  );
-  const adminSession =
-    adminCandidate && isAdminRole(adminCandidate.role)
-      ? adminCandidate
-      : null;
+  try {
+    account = await getSessionAccountFromRequest(request);
+  } catch {
+    account = null;
+  }
 
-  const memberCandidate = verifySessionToken(
-    request.cookies.get(MEMBER_SESSION_COOKIE)?.value,
-  );
-  const memberSession =
-    memberCandidate && isMemberRole(memberCandidate.role)
-      ? memberCandidate
-      : null;
-
-  const isMemberArea =
-    pathname === "/user" || pathname.startsWith("/user/");
-  const session = isMemberArea
-    ? (memberSession ?? adminSession)
-    : (adminSession ?? memberSession);
-
-  const access = authorizePath(pathname, session);
+  const access = authorizePath(pathname, account);
   if (access === "login") {
     return NextResponse.redirect(new URL("/login/member", request.url));
   }
   if (access === "forbidden") {
+    const isMemberArea =
+      pathname === "/user" || pathname.startsWith("/user/");
     return NextResponse.redirect(
       new URL(isMemberArea ? "/dashboard" : "/login/member", request.url),
     );

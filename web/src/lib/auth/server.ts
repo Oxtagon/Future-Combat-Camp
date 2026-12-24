@@ -1,54 +1,52 @@
-import type { NextRequest } from "next/server";
-import type { AuthAccount } from "./accounts";
-import {
-  findAdminAccountById,
-  findMemberAccountById,
-} from "./directory";
-import {
-  ADMIN_SESSION_COOKIE,
-  MEMBER_SESSION_COOKIE,
-  isAdminRole,
-  isMemberRole,
-  verifySessionToken,
-  type AuthSession,
-} from "./session";
+import { NextResponse, type NextRequest } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import { mapUserToAuthAccount, type AuthAccount } from "./accounts";
+import { getAuth } from "./auth";
 
-export function getAdminSessionFromRequest(
-  request: NextRequest,
-): AuthSession | null {
-  const session = verifySessionToken(
-    request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
-  );
-  return session && isAdminRole(session.role) ? session : null;
-}
+const ACCOUNT_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  username: true,
+  role: true,
+  status: true,
+  memberId: true,
+  member: { select: { name: true, status: true } },
+} as const;
 
-export function getMemberSessionFromRequest(
-  request: NextRequest,
-): AuthSession | null {
-  const session = verifySessionToken(
-    request.cookies.get(MEMBER_SESSION_COOKIE)?.value,
-  );
-  return session && isMemberRole(session.role) ? session : null;
-}
-
-export async function getAdminAccountFromRequest(
+export async function getSessionAccountFromRequest(
   request: NextRequest,
 ): Promise<AuthAccount | null> {
-  const session = getAdminSessionFromRequest(request);
-  if (!session) return null;
+  const session = await getAuth().api.getSession({
+    headers: request.headers,
+  });
+  if (!session?.user?.id) return null;
 
-  const account = await findAdminAccountById(session.sub);
-  if (!account || !account.active || account.role !== session.role) return null;
-  return account;
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: ACCOUNT_SELECT,
+  });
+  if (!user) return null;
+
+  const account = mapUserToAuthAccount(user);
+  return account?.active ? account : null;
 }
 
-export async function getMemberAccountFromRequest(
-  request: NextRequest,
-): Promise<AuthAccount | null> {
-  const session = getMemberSessionFromRequest(request);
-  if (!session) return null;
+export function copyAuthCookies(
+  source: Response,
+  target: NextResponse,
+): void {
+  const headers = source.headers as Headers & {
+    getSetCookie?: () => string[];
+  };
+  const cookies =
+    typeof headers.getSetCookie === "function"
+      ? headers.getSetCookie()
+      : [headers.get("set-cookie")].filter((value): value is string =>
+          Boolean(value),
+        );
 
-  const account = await findMemberAccountById(session.sub);
-  if (!account || !account.active || account.role !== session.role) return null;
-  return account;
+  for (const cookie of cookies) {
+    target.headers.append("set-cookie", cookie);
+  }
 }
