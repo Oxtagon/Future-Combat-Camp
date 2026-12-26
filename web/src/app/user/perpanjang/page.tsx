@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Banknote } from "lucide-react";
+import { Banknote, CreditCard } from "lucide-react";
 import { UserPageShell, UserTopBar, UserToast } from "@/components/fcc/user/user-shell";
 import { UserRenewalSkeleton } from "@/components/fcc/user/user-page-skeletons";
 import { UserEmptyState, UserPageError } from "@/components/fcc/user/user-states";
@@ -39,6 +39,26 @@ const statusToneClass = {
   rejected: "bg-[#fff1f2] text-[#b52835]",
 } as const;
 
+// PRD FR-07: kelas hanya Boxing dan Muay Thai.
+const RENEWAL_CLASS_NAMES = new Set(["boxing", "muay thai"]);
+
+const PAYMENT_METHODS = [
+  {
+    id: "tunai",
+    label: "Tunai di camp",
+    description: "Bayar di camp, diverifikasi admin",
+    icon: Banknote,
+  },
+  {
+    id: "online",
+    label: "Bayar online",
+    description: "Bayar via QRIS atau transfer",
+    icon: CreditCard,
+  },
+] as const;
+
+type PaymentMethod = (typeof PAYMENT_METHODS)[number]["id"];
+
 export default function UserRenewalPage() {
   const [data, setData] = useState<RenewalData | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -47,6 +67,7 @@ export default function UserRenewalPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedPackage, setSelectedPackage] = useState(3);
   const [selectedClass, setSelectedClass] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("tunai");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<MemberRenewal | null>(null);
@@ -64,7 +85,9 @@ export default function UserRenewalPage() {
       .then(([profile, schedule, classes, renewals]) => {
         if (cancelled) return;
         const activeClasses = classes.filter(
-          (item) => item.status === "ACTIVE",
+          (item) =>
+            item.status === "ACTIVE" &&
+            RENEWAL_CLASS_NAMES.has(item.jenis.trim().toLowerCase()),
         );
         const defaultClass =
           activeClasses.find((item) => item.id === profile.classId)?.id ??
@@ -129,7 +152,9 @@ export default function UserRenewalPage() {
       setNotice(
         result.idempotent
           ? "Pengajuan yang sama masih menunggu verifikasi admin."
-          : "Pengajuan perpanjangan dikirim. Bayar tunai di camp, lalu tunggu verifikasi admin.",
+          : paymentMethod === "online"
+            ? "Pengajuan perpanjangan dikirim. Selesaikan pembayaran online, lalu tunggu verifikasi admin."
+            : "Pengajuan perpanjangan dikirim. Bayar tunai di camp, lalu tunggu verifikasi admin.",
       );
     } catch (submitFailure) {
       setSubmitError(
@@ -172,6 +197,10 @@ export default function UserRenewalPage() {
     packages[0];
   const monthlyRate = MEMBERSHIP_MONTHLY_RATES[profile.category];
   const category = categoryLabel(profile.category);
+  const paymentInstruction =
+    paymentMethod === "online"
+      ? "Selesaikan pembayaran online"
+      : "Bayar tunai di camp";
 
   return (
     <UserPageShell>
@@ -295,18 +324,47 @@ export default function UserRenewalPage() {
             Metode pembayaran
           </h2>
 
-          <div className="mt-3 flex items-center gap-2.5 rounded-[1.25rem] border border-[#2046e9] bg-[#eef3ff] p-3 shadow-[inset_0_0_0_1px_rgba(32,70,233,0.12)]">
-            <span className="flex size-[18px] shrink-0 items-center justify-center text-[#2046e9]">
-              <Banknote className="size-[18px]" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-[#101633]">
-                Tunai di camp
-              </span>
-              <span className="mt-0.5 block truncate text-[11px] font-medium text-[#73809c]">
-                Bayar di camp, diverifikasi admin
-              </span>
-            </span>
+          <div
+            className="mt-3 space-y-2.5"
+            role="group"
+            aria-label="Metode pembayaran"
+          >
+            {PAYMENT_METHODS.map((method) => {
+              const active = paymentMethod === method.id;
+              const Icon = method.icon;
+
+              return (
+                <button
+                  key={method.id}
+                  type="button"
+                  onClick={() => setPaymentMethod(method.id)}
+                  aria-pressed={active}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-[1.25rem] border p-3 text-left transition-colors",
+                    active
+                      ? "border-[#2046e9] bg-[#eef3ff] shadow-[inset_0_0_0_1px_rgba(32,70,233,0.12)]"
+                      : "border-[#dfe7f5] bg-white hover:bg-[#f8faff]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-[18px] shrink-0 items-center justify-center",
+                      active ? "text-[#2046e9]" : "text-[#73809c]",
+                    )}
+                  >
+                    <Icon className="size-[18px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-[#101633]">
+                      {method.label}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] font-medium text-[#73809c]">
+                      {method.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#edf1f8] pt-5">
@@ -323,8 +381,8 @@ export default function UserRenewalPage() {
               </p>
               <p className="mt-1 text-[13px] leading-5">
                 Pengajuan {lastSubmitted.packageMonths} bulan -{" "}
-                {lastSubmitted.class.jenis} terkirim. Bayar tunai di camp; masa
-                aktif baru berubah setelah admin mengonfirmasi pembayaran.
+                {lastSubmitted.class.jenis} terkirim. {paymentInstruction};
+                masa aktif baru berubah setelah admin mengonfirmasi pembayaran.
               </p>
             </div>
           ) : null}
@@ -345,7 +403,9 @@ export default function UserRenewalPage() {
           >
             {submitting
               ? "Mengirim pengajuan..."
-              : "Ajukan perpanjangan tunai"}
+              : paymentMethod === "online"
+                ? "Ajukan perpanjangan online"
+                : "Ajukan perpanjangan tunai"}
           </button>
           <p className="mt-2 text-center text-[11px] leading-4 text-[#7d88a0]">
             Periode baru memakai bulan kalender dan mulai setelah tanggal akhir
@@ -399,7 +459,7 @@ export default function UserRenewalPage() {
 
                     {renewal.status === "PENDING" ? (
                       <p className="mt-2 text-xs leading-5 text-[#6f7c95]">
-                        Bayar tunai di camp. Masa aktif baru berubah setelah
+                        Selesaikan pembayaran. Masa aktif baru berubah setelah
                         admin mengonfirmasi pembayaran.
                       </p>
                     ) : null}

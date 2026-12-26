@@ -42,6 +42,7 @@ import {
   getScheduleChangesForClass,
   memberStatusView,
   membershipProgress,
+  remainingSessionCount,
   type AttendanceQrResponse,
   type AttendanceQrView,
   type MemberAttendanceRecord,
@@ -279,6 +280,14 @@ export default function UserHomePage() {
   const remainingDays = activeMembership
     ? daysUntil(activeMembership.endDate, now)
     : null;
+  const remainingSessions = activeMembership
+    ? remainingSessionCount(
+        schedule.sessions,
+        profile.classId,
+        activeMembership.endDate,
+        now,
+      )
+    : null;
   const todayIso = toIsoDate(now);
   const calendarToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const calendarMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -460,8 +469,8 @@ export default function UserHomePage() {
               <p className="mt-1 text-[11px] text-white/80">Mendatang</p>
             </div>
             <div>
-              <p className="text-xl font-bold">{remainingDays ?? "—"}</p>
-              <p className="mt-1 text-[11px] text-white/80">Sisa hari</p>
+              <p className="text-xl font-bold">{remainingSessions ?? "—"}</p>
+              <p className="mt-1 text-[11px] text-white/80">Sisa sesi</p>
             </div>
           </div>
         </div>

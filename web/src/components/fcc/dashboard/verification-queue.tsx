@@ -49,10 +49,26 @@ type PendingPrivateTraining = {
   class: { id: string; jenis: string };
 };
 
+type PendingLeaveRequest = {
+  id: string;
+  reason: string;
+  status: string;
+  submittedAt: string;
+  member: { id: string; name: string; email: string | null };
+  session: {
+    id: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    class: { id: string; jenis: string };
+  };
+};
+
 type Selected =
   | { kind: "registration"; item: PendingRegistration }
   | { kind: "renewal"; item: PendingRenewal }
-  | { kind: "private-training"; item: PendingPrivateTraining };
+  | { kind: "private-training"; item: PendingPrivateTraining }
+  | { kind: "leave-request"; item: PendingLeaveRequest };
 
 type NoticeState = { tone: "success" | "error"; text: string } | null;
 
@@ -60,6 +76,7 @@ const KIND_TITLE: Record<Selected["kind"], string> = {
   registration: "Pendaftaran member",
   renewal: "Perpanjangan membership",
   "private-training": "Private Training",
+  "leave-request": "Izin latihan",
 };
 
 const CATEGORY_LABEL: Record<PendingRegistration["category"], string> = {
@@ -97,6 +114,7 @@ export function VerificationQueueSection() {
   const [registrations, setRegistrations] = useState<PendingRegistration[]>([]);
   const [renewals, setRenewals] = useState<PendingRenewal[]>([]);
   const [trainings, setTrainings] = useState<PendingPrivateTraining[]>([]);
+  const [leaves, setLeaves] = useState<PendingLeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
@@ -113,12 +131,14 @@ export function VerificationQueueSection() {
       apiGet<PendingRegistration[]>(`/api/admin/members?status=PENDING`),
       apiGet<PendingRenewal[]>(`/api/admin/renewals`),
       apiGet<PendingPrivateTraining[]>(`/api/admin/private-trainings`),
+      apiGet<PendingLeaveRequest[]>(`/api/admin/leave-requests`),
     ])
-      .then(([members, renewalRows, trainingRows]) => {
+      .then(([members, renewalRows, trainingRows, leaveRows]) => {
         if (!active) return;
         setRegistrations(members);
         setRenewals(renewalRows.filter((row) => row.status === "PENDING"));
         setTrainings(trainingRows.filter((row) => row.status === "PENDING"));
+        setLeaves(leaveRows.filter((row) => row.status === "PENDING"));
         setError(null);
       })
       .catch((err: unknown) => {
@@ -176,7 +196,9 @@ export function VerificationQueueSection() {
         ? `/api/admin/members/${selected.item.id}`
         : selected.kind === "renewal"
           ? `/api/admin/renewals/${selected.item.id}`
-          : `/api/admin/private-trainings/${selected.item.id}`;
+          : selected.kind === "private-training"
+            ? `/api/admin/private-trainings/${selected.item.id}`
+            : `/api/admin/leave-requests/${selected.item.id}`;
 
     setBusy(true);
     setFormNotice(null);
@@ -200,7 +222,8 @@ export function VerificationQueueSection() {
     }
   }
 
-  const total = registrations.length + renewals.length + trainings.length;
+  const total =
+    registrations.length + renewals.length + trainings.length + leaves.length;
   const needsPayment = selected?.kind === "registration";
   const renewalTotal =
     selected?.kind === "renewal"
@@ -214,7 +237,8 @@ export function VerificationQueueSection() {
           <div>
             <h3 className="text-xl font-medium">Antrean verifikasi</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pendaftaran, perpanjangan, dan Private Training yang menunggu keputusan Admin.
+              Pendaftaran, perpanjangan, Private Training, dan izin latihan yang
+              menunggu keputusan Admin.
             </p>
           </div>
           <Button
@@ -249,7 +273,7 @@ export function VerificationQueueSection() {
           <div className="mt-5">
             <EmptyState
               title="Tidak ada antrean"
-              description="Semua pendaftaran, perpanjangan, dan Private Training sudah diputuskan."
+              description="Semua pendaftaran, perpanjangan, Private Training, dan izin latihan sudah diputuskan."
             />
           </div>
         ) : (
@@ -289,6 +313,19 @@ export function VerificationQueueSection() {
                   meta={`${item.class.jenis} · ${dateLabel(item.date)} ${item.time}`}
                   date={dateLabel(item.submittedAt)}
                   onOpen={() => openItem({ kind: "private-training", item })}
+                />
+              ))}
+            </QueueGroup>
+
+            <QueueGroup title="Izin latihan" count={leaves.length}>
+              {leaves.map((item) => (
+                <QueueRow
+                  key={item.id}
+                  initials={initials(item.member.name)}
+                  name={item.member.name}
+                  meta={`${item.session.class.jenis} · ${dateLabel(item.session.date)} ${item.session.startTime}–${item.session.endTime}`}
+                  date={dateLabel(item.submittedAt)}
+                  onOpen={() => openItem({ kind: "leave-request", item })}
                 />
               ))}
             </QueueGroup>
@@ -343,6 +380,18 @@ export function VerificationQueueSection() {
                     <DetailRow label="Paket" value={`${selected.item.packageMonths} bulan`} />
                     <DetailRow label="Diajukan" value={dateLabel(selected.item.submittedAt)} />
                   </>
+                ) : selected.kind === "leave-request" ? (
+                  <>
+                    <DetailRow label="Member" value={selected.item.member.name} />
+                    <DetailRow label="Email" value={selected.item.member.email ?? "—"} />
+                    <DetailRow label="Kelas" value={selected.item.session.class.jenis} />
+                    <DetailRow
+                      label="Sesi"
+                      value={`${dateLabel(selected.item.session.date)} · ${selected.item.session.startTime}–${selected.item.session.endTime}`}
+                    />
+                    <DetailRow label="Alasan izin" value={selected.item.reason} />
+                    <DetailRow label="Diajukan" value={dateLabel(selected.item.submittedAt)} />
+                  </>
                 ) : (
                   <>
                     <DetailRow label="Member" value={selected.item.member.name} />
@@ -366,6 +415,12 @@ export function VerificationQueueSection() {
                       Rp {renewalTotal.toLocaleString("id-ID")}
                     </span>{" "}
                     · Tunai di camp. Keuangan dan masa aktif member diperbarui saat disetujui.
+                  </p>
+                ) : null}
+                {selected.kind === "leave-request" ? (
+                  <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
+                    Izin disetujui hanya menandai sesi di kalender member. Tidak
+                    mengubah absensi, kuota, atau membership.
                   </p>
                 ) : null}
                 {needsPayment ? (

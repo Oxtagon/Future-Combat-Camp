@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
-import { renewalAmount } from "@/lib/member";
+import { MONTHLY_LEAVE_REQUEST_LIMIT, renewalAmount } from "@/lib/member";
 import { ApiError } from "./errors";
 import {
   addDays,
@@ -29,10 +29,25 @@ const privateTrainingInclude = {
   admin: { select: { id: true, name: true } },
 } satisfies Prisma.PrivateTrainingInclude;
 
+const leaveRequestInclude = {
+  member: { select: { id: true, name: true, email: true, classId: true } },
+  session: {
+    select: {
+      id: true,
+      date: true,
+      startTime: true,
+      endTime: true,
+      classId: true,
+      class: { select: { id: true, jenis: true } },
+    },
+  },
+  admin: { select: { id: true, name: true } },
+} satisfies Prisma.LeaveRequestInclude;
+
 async function assertApprovedMember(memberId: string) {
   const member = await prisma.member.findUnique({
     where: { id: memberId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, classId: true },
   });
   if (!member) throw new ApiError(404, "Member tidak ditemukan.");
   if (member.status !== "APPROVED") {
@@ -355,6 +370,185 @@ export async function decidePrivateTraining(
     throw new ApiError(404, "Pengajuan Private Training tidak ditemukan.");
   }
   return { privateTraining, idempotent: outcome.idempotent };
+}
+
+export async function createLeaveRequest(
+  memberId: string,
+  body: Record<string, unknown>,
+  now = new Date(),
+) {
+  const sessionId = requiredString(body.sessionId, "Sesi", { max: 100 });
+  const reason = requiredString(body.reason, "Alasan izin", { min: 3, max: 500 });
+  const member = await assertApprovedMember(memberId);
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+    select: {
+      id: true,
+      classId: true,
+      date: true,
+      status: true,
+      scheduleChanges: { select: { id: true } },
+    },
+  });
+  if (!session) throw new ApiError(404, "Sesi latihan tidak ditemukan.");
+  if (session.classId !== member.classId) {
+    throw new ApiError(422, "Izin hanya untuk sesi kelas kamu sendiri.");
+  }
+  if (session.status !== "SCHEDULED" || session.scheduleChanges.length > 0) {
+    throw new ApiError(409, "Sesi latihan ini tidak dapat diajukan izin.");
+  }
+  if (session.date.getTime() < startOfUtcDay(now).getTime()) {
+    throw new ApiError(422, "Izin hanya dapat diajukan untuk sesi hari ini atau setelahnya.");
+  }
+
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const nextMonthStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+  );
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Member" WHERE "id" = ${memberId} FOR UPDATE`;
+    const existing = await tx.leaveRequest.findUnique({
+      where: { memberId_sessionId: { memberId, sessionId } },
+      include: leaveRequestInclude,
+    });
+    if (existing) {
+      if (existing.status === "PENDING") {
+        return { leaveRequest: existing, idempotent: true };
+      }
+      throw new ApiError(409, "Izin untuk sesi ini sudah pernah diajukan.");
+    }
+
+    const used = await tx.leaveRequest.count({
+      where: {
+        memberId,
+        submittedAt: { gte: monthStart, lt: nextMonthStart },
+      },
+    });
+    if (used >= MONTHLY_LEAVE_REQUEST_LIMIT) {
+      throw new ApiError(
+        409,
+        `Batas izin latihan maksimal ${MONTHLY_LEAVE_REQUEST_LIMIT} kali per bulan sudah tercapai.`,
+      );
+    }
+
+    const created = await tx.leaveRequest.create({
+      data: { memberId, sessionId, reason, status: "PENDING" },
+      include: leaveRequestInclude,
+    });
+    return { leaveRequest: created, idempotent: false };
+  });
+
+  if (!outcome.idempotent) {
+    await tryRecordAuditLog({
+      actorType: "MEMBER",
+      actorId: memberId,
+      activity: "LEAVE_REQUEST_SUBMITTED",
+      object: `leave-request:${outcome.leaveRequest.id}`,
+      after: { status: outcome.leaveRequest.status, sessionId, reason },
+    });
+  }
+  return outcome;
+}
+
+export async function listMemberLeaveRequests(memberId: string) {
+  return prisma.leaveRequest.findMany({
+    where: { memberId },
+    orderBy: { submittedAt: "desc" },
+    take: 100,
+    include: leaveRequestInclude,
+  });
+}
+
+export async function listAdminLeaveRequests() {
+  return prisma.leaveRequest.findMany({
+    orderBy: { submittedAt: "desc" },
+    take: 200,
+    include: leaveRequestInclude,
+  });
+}
+
+export async function decideLeaveRequest(
+  adminId: string,
+  id: string,
+  body: Record<string, unknown>,
+  now = new Date(),
+) {
+  const decision = requiredDecision(body.decision);
+  const reason =
+    decision === "REJECTED"
+      ? requiredString(body.reason, "Alasan penolakan", { min: 3, max: 500 })
+      : null;
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "LeaveRequest" WHERE "id" = ${id} FOR UPDATE
+    `;
+    if (locked.length === 0) {
+      throw new ApiError(404, "Pengajuan izin latihan tidak ditemukan.");
+    }
+    const request = await tx.leaveRequest.findUnique({
+      where: { id },
+      include: { session: true },
+    });
+    if (!request) {
+      throw new ApiError(404, "Pengajuan izin latihan tidak ditemukan.");
+    }
+
+    if (request.status === decision) return { idempotent: true };
+    if (request.status !== "PENDING") {
+      throw new ApiError(409, "Pengajuan izin latihan ini sudah diputuskan.");
+    }
+
+    await tx.leaveRequest.update({
+      where: { id },
+      data: {
+        status: decision,
+        adminId,
+        rejectionReason: reason,
+        decidedAt: now,
+      },
+    });
+    await tx.notification.create({
+      data: {
+        memberId: request.memberId,
+        type: "LEAVE_REQUEST",
+        title:
+          decision === "APPROVED"
+            ? "Izin latihan disetujui"
+            : "Izin latihan ditolak",
+        body:
+          decision === "APPROVED"
+            ? `Izin latihan tanggal ${parseDateOnlyValue(request.session.date)} pukul ${request.session.startTime}–${request.session.endTime} disetujui.`
+            : `Pengajuan izin latihan ditolak. Alasan: ${reason}`,
+        referenceId: request.id,
+        createdAt: now,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorType: "ADMIN",
+        actorId: adminId,
+        activity:
+          decision === "APPROVED"
+            ? "LEAVE_REQUEST_APPROVED"
+            : "LEAVE_REQUEST_REJECTED",
+        object: `leave-request:${id}`,
+        before: { status: request.status },
+        after: { status: decision, ...(reason ? { reason } : {}) },
+      },
+    });
+    return { idempotent: false };
+  });
+
+  const leaveRequest = await prisma.leaveRequest.findUnique({
+    where: { id },
+    include: leaveRequestInclude,
+  });
+  if (!leaveRequest) {
+    throw new ApiError(404, "Pengajuan izin latihan tidak ditemukan.");
+  }
+  return { leaveRequest, idempotent: outcome.idempotent };
 }
 
 export async function listMemberNotifications(memberId: string) {

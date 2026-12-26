@@ -179,6 +179,36 @@ test("helper member: jadwal class, hari, dan slot waktu dari sesi DB", () => {
     changes.map((row) => row.change.id),
     ["change-1", "change-2"],
   );
+  const activeOn26 = changes
+    .filter((row) =>
+      helpers.isScheduleChangeActive(
+        row.change as Parameters<typeof helpers.isScheduleChangeActive>[0],
+        row.originalSession,
+        "2026-12-26",
+      ),
+    )
+    .map((row) => row.change.id);
+  assert.deepEqual(activeOn26, ["change-1", "change-2"]);
+  const activeOn27 = changes
+    .filter((row) =>
+      helpers.isScheduleChangeActive(
+        row.change as Parameters<typeof helpers.isScheduleChangeActive>[0],
+        row.originalSession,
+        "2026-12-27",
+      ),
+    )
+    .map((row) => row.change.id);
+  assert.deepEqual(activeOn27, ["change-2"]);
+  const activeOn28 = changes
+    .filter((row) =>
+      helpers.isScheduleChangeActive(
+        row.change as Parameters<typeof helpers.isScheduleChangeActive>[0],
+        row.originalSession,
+        "2026-12-28",
+      ),
+    )
+    .map((row) => row.change.id);
+  assert.deepEqual(activeOn28, []);
   assert.deepEqual(
     helpers
       .upcomingWeekdayLabels(schedule.sessions, now)
@@ -189,6 +219,33 @@ test("helper member: jadwal class, hari, dan slot waktu dari sesi DB", () => {
     { startTime: "19:00", endTime: "21:00" },
     { startTime: "21:00", endTime: "23:00" },
   ]);
+  assert.equal(
+    helpers.remainingSessionCount(
+      schedule.sessions,
+      "kelas-a",
+      "2026-12-31T00:00:00.000Z",
+      now,
+    ),
+    2,
+  );
+  assert.equal(
+    helpers.remainingSessionCount(
+      schedule.sessions,
+      "kelas-a",
+      "2026-12-25T00:00:00.000Z",
+      now,
+    ),
+    1,
+  );
+  assert.equal(
+    helpers.remainingSessionCount(
+      schedule.sessions,
+      "kelas-b",
+      "2026-12-31T00:00:00.000Z",
+      now,
+    ),
+    0,
+  );
 });
 
 test("helper member: paket perpanjangan mengikuti kategori dan tarif Q18", () => {
@@ -219,4 +276,96 @@ test("helper member: status pengajuan dan format waktu Private Training", () => 
   });
   assert.equal(helpers.formatPrivateTrainingTime("16:00"), "16.00");
   assert.equal(helpers.formatPrivateTrainingTime("16.00"), "16.00");
+});
+
+test("helper member: riwayat pengajuan gabungan terurut terbaru", () => {
+  const entries = helpers.buildSubmissionHistory(
+    [
+      {
+        id: "l1",
+        reason: "Sakit demam",
+        status: "PENDING",
+        submittedAt: "2026-12-20T10:00:00.000Z",
+        rejectionReason: null,
+        decidedAt: null,
+        admin: null,
+        session: {
+          date: "2026-12-22T00:00:00.000Z",
+          startTime: "16:00",
+          endTime: "18:00",
+          class: { jenis: "Boxing" },
+        },
+      },
+    ],
+    [
+      {
+        id: "r1",
+        packageMonths: 3,
+        status: "APPROVED",
+        submittedAt: "2026-12-22T10:00:00.000Z",
+        rejectionReason: null,
+        decidedAt: "2026-12-22T11:00:00.000Z",
+        admin: { id: "a1", name: "Admin FCC" },
+        class: { jenis: "Boxing" },
+      },
+    ],
+    [
+      {
+        id: "p1",
+        date: "2026-12-24T00:00:00.000Z",
+        time: "16:00",
+        notes: "Latihan pribadi",
+        status: "REJECTED",
+        submittedAt: "2026-12-21T10:00:00.000Z",
+        rejectionReason: "Jadwal penuh",
+        decidedAt: "2026-12-21T11:00:00.000Z",
+        admin: { id: "a1", name: "Admin FCC" },
+        class: { jenis: "Muay Thai" },
+      },
+    ],
+  ) as {
+    key: string;
+    kindLabel: string;
+    status: string;
+    note: string | null;
+    noteTone: string | null;
+  }[];
+  assert.deepEqual(
+    entries.map((entry) => entry.key),
+    ["renewal-r1", "private-p1", "leave-l1"],
+  );
+  assert.deepEqual(
+    entries.map((entry) => entry.kindLabel),
+    ["Perpanjangan", "Private training", "Izin latihan"],
+  );
+  assert.deepEqual(
+    entries.map((entry) => entry.noteTone),
+    ["approved", "rejected", "pending"],
+  );
+  assert.match(entries[0].note ?? "", /^Dikonfirmasi .+ oleh Admin FCC\.$/);
+  assert.equal(entries[1].note, "Alasan: Jadwal penuh");
+  assert.equal(entries[2].note, "Menunggu verifikasi admin.");
+});
+
+test("helper member: kuota izin latihan maksimal 2 pengajuan per bulan", () => {
+  const now = new Date(Date.UTC(2026, 11, 26, 10, 0, 0));
+  assert.equal(helpers.MONTHLY_LEAVE_REQUEST_LIMIT, 2);
+  assert.equal(
+    helpers.countMonthlyLeaveRequests(
+      [
+        { submittedAt: "2026-11-30T23:59:59.000Z" },
+        { submittedAt: "2026-12-01T00:00:00.000Z" },
+        { submittedAt: "2026-12-20T10:00:00.000Z" },
+      ],
+      now,
+    ),
+    2,
+  );
+  assert.equal(
+    helpers.countMonthlyLeaveRequests(
+      [{ submittedAt: "2026-12-01T00:00:00.000Z" }],
+      new Date(Date.UTC(2027, 0, 1, 0, 0, 0)),
+    ),
+    0,
+  );
 });

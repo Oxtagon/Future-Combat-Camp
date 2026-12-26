@@ -15,9 +15,9 @@ import {
   apiDateOnly,
   categoryApi,
   categoryLabel,
-  daysUntil,
   getActiveMembership,
   memberStatusView,
+  remainingSessionCount,
   upcomingWeekdayLabels,
   type MemberProfile,
   type MemberScheduleResponse,
@@ -119,8 +119,13 @@ export default function UserProfilePage() {
   const { profile, schedule } = data;
   const activeMembership = getActiveMembership(profile, now);
   const statusView = memberStatusView(profile, activeMembership);
-  const remainingDays = activeMembership
-    ? daysUntil(activeMembership.endDate, now)
+  const remainingSessions = activeMembership
+    ? remainingSessionCount(
+        schedule.sessions,
+        profile.classId,
+        activeMembership.endDate,
+        now,
+      )
     : null;
   const weekdayLabels = upcomingWeekdayLabels(
     schedule.sessions.filter((session) => session.classId === profile.classId),
@@ -224,9 +229,9 @@ export default function UserProfilePage() {
               }
             />
             <ProfileRow
-              label="Sisa hari"
+              label="Sisa sesi"
               value={
-                activeMembership ? `${remainingDays ?? 0} hari` : "—"
+                remainingSessions !== null ? `${remainingSessions} sesi` : "—"
               }
             />
           </dl>

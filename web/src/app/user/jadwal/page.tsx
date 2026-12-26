@@ -1,24 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ChevronRight } from "lucide-react";
-import { UserPageShell, UserTopBar } from "@/components/fcc/user/user-shell";
+import { BookOpen, CalendarDays, ChevronRight, X } from "lucide-react";
+import { UserPageShell, UserToast, UserTopBar } from "@/components/fcc/user/user-shell";
 import { UserScheduleSkeleton } from "@/components/fcc/user/user-page-skeletons";
 import { UserEmptyState, UserPageError } from "@/components/fcc/user/user-states";
 import {
   CellToCardCalendarExpansion,
+  type CellToCardCalendarAction,
   type CellToCardCalendarEvent,
 } from "@/components/ui/cell-to-card-calendar-expansion";
-import { apiGet } from "@/lib/dashboard-client";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { apiGet, apiPostJson } from "@/lib/dashboard-client";
 import { formatDateLongId, parseIsoDate, toIsoDate } from "@/lib/date";
 import {
+  MONTHLY_LEAVE_REQUEST_LIMIT,
   apiDateOnly,
+  countMonthlyLeaveRequests,
   formatTimeRange,
   getScheduleChangesForClass,
+  isScheduleChangeActive,
   uniqueSessionTimes,
   upcomingWeekdayLabels,
   type CalendarEventStatus,
+  type MemberLeaveRequest,
+  type MemberLeaveRequestMutation,
   type MemberProfile,
   type MemberScheduleResponse,
 } from "@/lib/member";
@@ -26,6 +40,14 @@ import {
 type ScheduleData = {
   profile: MemberProfile;
   schedule: MemberScheduleResponse;
+};
+
+type LeaveTarget = {
+  sessionId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  className: string;
 };
 
 function uniqueStrings(values: string[]) {
@@ -39,6 +61,9 @@ function buildScheduleEvents(
   year: number,
   month: number,
   todayIso: string,
+  leaves: MemberLeaveRequest[],
+  canRequestLeave: boolean,
+  onRequestLeave: (target: LeaveTarget) => void,
 ): CellToCardCalendarEvent[] {
   const changes = getScheduleChangesForClass(schedule);
   const replacementIds = new Set(
@@ -50,12 +75,52 @@ function buildScheduleEvents(
       .map((row) => row.change.replacementSession?.id)
       .filter((id): id is string => Boolean(id)),
   );
+  const leaveBySessionId = new Map(
+    leaves.map((leave) => [leave.sessionId, leave]),
+  );
   const eventsByDay = new Map<number, CellToCardCalendarEvent[]>();
 
   function pushEvent(event: CellToCardCalendarEvent) {
     const current = eventsByDay.get(event.date) ?? [];
     current.push(event);
     eventsByDay.set(event.date, current);
+  }
+
+  function leaveActions(
+    session: { id: string; startTime: string; endTime: string },
+    dateOnly: string,
+    status: CalendarEventStatus,
+    leave: MemberLeaveRequest | undefined,
+    ownClass: boolean,
+  ): CellToCardCalendarAction[] {
+    const actions: CellToCardCalendarAction[] = [];
+    if (ownClass && status === "today") {
+      actions.push({ href: "/user", label: "Absen" });
+    }
+    if (ownClass && canRequestLeave && !leave && dateOnly >= todayIso) {
+      actions.push({
+        label: `Ajukan izin (${formatTimeRange(session.startTime, session.endTime)})`,
+        onClick: () =>
+          onRequestLeave({
+            sessionId: session.id,
+            date: dateOnly,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            className,
+          }),
+      });
+    }
+    return actions;
+  }
+
+  function leaveNote(leave: MemberLeaveRequest | undefined) {
+    if (leave?.status === "PENDING") {
+      return " Izin diajukan, menunggu verifikasi admin.";
+    }
+    if (leave?.status === "REJECTED") {
+      return ` Izin ditolak: ${leave.rejectionReason ?? "tanpa alasan"}.`;
+    }
+    return "";
   }
 
   for (const session of schedule.sessions) {
@@ -107,20 +172,37 @@ function buildScheduleEvents(
         : dateOnly > todayIso
           ? "upcoming"
           : "present";
+    const leave = leaveBySessionId.get(session.id);
+
+    if (leave?.status === "APPROVED") {
+      pushEvent({
+        date: day,
+        title: `${className} · Izin`,
+        description: `${timeRange} · Izin latihan disetujui. Alasan: ${leave.reason}.`,
+        badge: "Izin",
+        status: "absent",
+        weekLabel: "Izin latihan",
+      });
+      continue;
+    }
+
+    const actions = leaveActions(session, dateOnly, status, leave, true);
     pushEvent({
       date: day,
       title: className,
-      description: timeRange,
+      description: `${timeRange}${leaveNote(leave)}`,
       badge:
-        status === "today"
-          ? "Hari ini"
-          : status === "upcoming"
-            ? "Akan datang"
-            : "Selesai",
+        leave?.status === "PENDING"
+          ? "Menunggu izin"
+          : status === "today"
+            ? "Hari ini"
+            : status === "upcoming"
+              ? "Akan datang"
+              : "Selesai",
       status,
-      weekLabel: "Jadwal kelas",
-      action:
-        status === "today" ? { href: "/user", label: "Absen" } : undefined,
+      weekLabel:
+        leave?.status === "PENDING" ? "Izin menunggu" : "Jadwal kelas",
+      ...(actions.length > 0 ? { actions } : {}),
     });
   }
 
@@ -143,17 +225,37 @@ function buildScheduleEvents(
         : replacementDateOnly > todayIso
           ? "upcoming"
           : "present";
+    const ownClass = replacement.classId === classId;
+    const leave = ownClass ? leaveBySessionId.get(replacement.id) : undefined;
+
+    if (leave?.status === "APPROVED") {
+      pushEvent({
+        date: replacementDate.getDate(),
+        title: `${replacement.class.jenis} · Izin`,
+        description: `${formatTimeRange(replacement.startTime, replacement.endTime)} · Izin latihan disetujui. Alasan: ${leave.reason}.`,
+        badge: "Izin",
+        status: "absent",
+        weekLabel: "Izin latihan",
+      });
+      continue;
+    }
+
+    const actions = leaveActions(
+      replacement,
+      replacementDateOnly,
+      status,
+      leave,
+      ownClass,
+    );
     pushEvent({
       date: replacementDate.getDate(),
       title: `${replacement.class.jenis} · Sesi Pengganti`,
-      description: `${formatTimeRange(replacement.startTime, replacement.endTime)} · Pengganti ${className} dari ${formatDateLongId(apiDateOnly(originalSession.date))}. Alasan: ${change.reason}.`,
-      badge: "Pengganti",
+      description: `${formatTimeRange(replacement.startTime, replacement.endTime)} · Pengganti ${className} dari ${formatDateLongId(apiDateOnly(originalSession.date))}. Alasan: ${change.reason}.${leaveNote(leave)}`,
+      badge: leave?.status === "PENDING" ? "Menunggu izin" : "Pengganti",
       status,
-      weekLabel: "Jadwal pengganti",
-      action:
-        status === "today" && replacement.classId === classId
-          ? { href: "/user", label: "Absen" }
-          : undefined,
+      weekLabel:
+        leave?.status === "PENDING" ? "Izin menunggu" : "Jadwal pengganti",
+      ...(actions.length > 0 ? { actions } : {}),
     });
   }
 
@@ -175,7 +277,10 @@ function buildScheduleEvents(
           .map((event) => event.weekLabel ?? "")
           .filter((label) => label.length > 0),
       );
-      const action = events.find((event) => event.action)?.action;
+      const actions = events.flatMap((event) => [
+        ...(event.actions ?? []),
+        ...(event.action ? [event.action] : []),
+      ]);
 
       return {
         date,
@@ -186,17 +291,23 @@ function buildScheduleEvents(
         badge: uniqueStrings(events.map((event) => event.badge)).join(" · "),
         status,
         ...(weekLabels.length > 0 ? { weekLabel: weekLabels.join(" · ") } : {}),
-        ...(action ? { action } : {}),
+        ...(actions.length > 0 ? { actions } : {}),
       };
     });
 }
 
 export default function UserSchedulePage() {
   const [data, setData] = useState<ScheduleData | null>(null);
+  const [leaves, setLeaves] = useState<MemberLeaveRequest[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [leaveTarget, setLeaveTarget] = useState<LeaveTarget | null>(null);
+  const [leaveReason, setLeaveReason] = useState("");
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [leaveSubmitting, setLeaveSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,10 +338,68 @@ export default function UserSchedulePage() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    apiGet<MemberLeaveRequest[]>("/api/member/leave-requests")
+      .then((leaveRows) => {
+        if (!cancelled) setLeaves(leaveRows);
+      })
+      .catch(() => {
+        if (!cancelled) setLeaves([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   function retryLoad() {
     setLoading(true);
     setError(null);
     setReloadKey((key) => key + 1);
+  }
+
+  function openLeaveSheet(target: LeaveTarget) {
+    setLeaveTarget(target);
+    setLeaveReason("");
+    setLeaveError(null);
+  }
+
+  async function submitLeave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!leaveTarget || leaveSubmitting) return;
+    const reason = leaveReason.trim();
+    if (reason.length < 3) {
+      setLeaveError("Isi alasan izin minimal 3 karakter.");
+      return;
+    }
+    setLeaveSubmitting(true);
+    setLeaveError(null);
+    try {
+      const result = await apiPostJson<MemberLeaveRequestMutation>(
+        "/api/member/leave-requests",
+        { sessionId: leaveTarget.sessionId, reason },
+      );
+      setLeaves((current) => [
+        result.leaveRequest,
+        ...current.filter((item) => item.id !== result.leaveRequest.id),
+      ]);
+      setLeaveTarget(null);
+      setNotice(
+        result.idempotent
+          ? "Pengajuan izin yang sama masih menunggu verifikasi admin."
+          : "Pengajuan izin latihan dikirim. Tunggu verifikasi admin.",
+      );
+    } catch (submitError) {
+      setLeaveError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Gagal mengirim pengajuan izin.",
+      );
+    } finally {
+      setLeaveSubmitting(false);
+    }
   }
 
   if (loading) {
@@ -261,8 +430,16 @@ export default function UserSchedulePage() {
     (session) => session.classId === profile.classId,
   );
   const changeRows = getScheduleChangesForClass(schedule);
+  const activeChangeRows = changeRows.filter(({ change, originalSession }) =>
+    isScheduleChangeActive(change, originalSession, todayIso),
+  );
   const weekdayLabels = upcomingWeekdayLabels(ownSessions, now);
   const sessionTimes = uniqueSessionTimes(ownSessions, now);
+  const leaveQuotaUsed = countMonthlyLeaveRequests(leaves, now);
+  const leaveQuotaLeft = Math.max(
+    0,
+    MONTHLY_LEAVE_REQUEST_LIMIT - leaveQuotaUsed,
+  );
   const monthEvents = buildScheduleEvents(
     schedule,
     profile.classId,
@@ -270,6 +447,9 @@ export default function UserSchedulePage() {
     year,
     month,
     todayIso,
+    leaves,
+    leaveQuotaLeft > 0,
+    openLeaveSheet,
   );
   const hasSchedule = ownSessions.length > 0 || changeRows.length > 0;
 
@@ -317,12 +497,12 @@ export default function UserSchedulePage() {
       </section>
 
       <section className="relative z-10 flex-1 rounded-t-[2.75rem] bg-white px-5 pb-28 pt-6 text-[#101633]">
-        {changeRows.length > 0 ? (
+        {activeChangeRows.length > 0 ? (
           <div className="mb-5 space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7a642e]">
               Perubahan jadwal
             </p>
-            {changeRows.map(({ change, originalSession }) => {
+            {activeChangeRows.map(({ change, originalSession }) => {
               const replacement = change.replacementSession;
               return (
                 <div
@@ -352,6 +532,20 @@ export default function UserSchedulePage() {
             })}
           </div>
         ) : null}
+
+        <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-[#dfe7f5] bg-[#f8faff] p-3.5">
+          <div className="min-w-0">
+            <p className="text-sm font-bold">Izin latihan</p>
+            <p className="mt-0.5 text-xs leading-5 text-[#6f7c95]">
+              Pilih sesi di kalender lalu tekan &quot;Ajukan izin&quot;.
+              Maksimal {MONTHLY_LEAVE_REQUEST_LIMIT} pengajuan per bulan
+              kalender.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#2046e9]">
+            {leaveQuotaUsed}/{MONTHLY_LEAVE_REQUEST_LIMIT} bulan ini
+          </span>
+        </div>
 
         {!hasSchedule ? (
           <UserEmptyState
@@ -385,6 +579,104 @@ export default function UserSchedulePage() {
           <ChevronRight className="size-4" />
         </Link>
       </section>
+
+      <Sheet
+        open={leaveTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !leaveSubmitting) setLeaveTarget(null);
+        }}
+      >
+        <SheetContent
+          side="center"
+          showCloseButton={false}
+          className="max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-[480px] overflow-y-auto overscroll-contain rounded-[2rem] border-0 bg-white px-5 pb-6 pt-5 text-foreground shadow-[0_24px_70px_rgba(8,18,74,0.28)]"
+        >
+          {leaveTarget ? (
+            <>
+              <SheetHeader className="gap-0 p-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <SheetTitle className="text-xl font-semibold tracking-tight">
+                      Ajukan izin latihan
+                    </SheetTitle>
+                    <SheetDescription className="mt-1 text-sm text-muted-foreground">
+                      {leaveTarget.className} ·{" "}
+                      {formatDateLongId(leaveTarget.date)} ·{" "}
+                      {formatTimeRange(
+                        leaveTarget.startTime,
+                        leaveTarget.endTime,
+                      )}
+                    </SheetDescription>
+                  </div>
+                  <SheetClose
+                    render={
+                      <button
+                        type="button"
+                        aria-label="Tutup form izin latihan"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.05] text-foreground transition-colors hover:bg-foreground/[0.09]"
+                      >
+                        <X className="size-5" />
+                      </button>
+                    }
+                  />
+                </div>
+              </SheetHeader>
+
+              <form
+                onSubmit={(event) => void submitLeave(event)}
+                noValidate
+                className="mt-5 space-y-3"
+              >
+                <label className="block space-y-2">
+                  <span className="text-sm font-medium">Alasan izin</span>
+                  <textarea
+                    value={leaveReason}
+                    onChange={(event) => setLeaveReason(event.target.value)}
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Contoh: sakit, urusan keluarga"
+                    className="min-h-[88px] w-full rounded-2xl border border-border bg-white px-4 py-3 text-sm outline-none focus:border-[#2046e9]"
+                  />
+                </label>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Izin baru ditandai di kalender setelah disetujui admin. Sisa
+                  kuota bulan ini: {leaveQuotaLeft}/
+                  {MONTHLY_LEAVE_REQUEST_LIMIT}.
+                </p>
+                {leaveError ? (
+                  <p
+                    role="alert"
+                    className="rounded-2xl bg-[#fff1f2] px-4 py-3 text-sm font-medium text-[#b52835]"
+                  >
+                    {leaveError}
+                  </p>
+                ) : null}
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="submit"
+                    disabled={leaveSubmitting || leaveQuotaLeft <= 0}
+                    className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#2046e9] text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {leaveSubmitting
+                      ? "Mengirim..."
+                      : "Kirim pengajuan izin"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={leaveSubmitting}
+                    onClick={() => setLeaveTarget(null)}
+                    className="h-12 flex-1 rounded-full border border-border bg-white text-sm font-medium"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+
+      <UserToast message={notice} onClose={() => setNotice(null)} />
     </UserPageShell>
   );
 }

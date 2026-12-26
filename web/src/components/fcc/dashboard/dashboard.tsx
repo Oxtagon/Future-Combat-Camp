@@ -348,7 +348,7 @@ function VerificationQueueCard({ queue }: { queue: VerificationQueue[] }) {
         </DetailTag>
       </DetailHeader>
       {total === 0 ? (
-        <EmptyState title="Belum ada antrean verifikasi" description="Pendaftaran, perpanjangan, dan private training yang menunggu akan tampil di sini." />
+        <EmptyState title="Belum ada antrean verifikasi" description="Pendaftaran, perpanjangan, private training, dan izin latihan yang menunggu akan tampil di sini." />
       ) : (
         <div className="mt-4 space-y-2">
           {queue.map((item) => (

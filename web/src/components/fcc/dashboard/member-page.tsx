@@ -15,6 +15,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatDateId } from "@/lib/date";
+import {
+  approvalStatusView,
+  buildSubmissionHistory,
+  type MemberLeaveRequest,
+  type MemberPrivateTraining,
+  type MemberRenewal,
+  type SubmissionHistoryEntry,
+} from "@/lib/member";
 import { cn } from "@/lib/utils";
 import {
   AvatarInitials,
@@ -62,6 +70,16 @@ type MemberRowApi = Omit<MemberRow, "birthDate" | "registeredAt" | "memberships"
   birthDate: string | null;
   registeredAt: string;
   memberships: { id: string; startDate: string; endDate: string; status: string }[];
+};
+
+type AdminLeaveRow = MemberLeaveRequest & { memberId: string };
+type AdminRenewalRow = MemberRenewal & { memberId: string };
+type AdminPrivateTrainingRow = MemberPrivateTraining & { memberId: string };
+
+const submissionStatusTone: Record<SubmissionHistoryEntry["status"], BadgeTone> = {
+  PENDING: "ending",
+  APPROVED: "active",
+  REJECTED: "expense",
 };
 
 function parseMemberRow(row: MemberRowApi): MemberRow {
@@ -151,15 +169,27 @@ export function FccMemberPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [savingAdd, setSavingAdd] = useState(false);
+  const [leaves, setLeaves] = useState<AdminLeaveRow[]>([]);
+  const [renewals, setRenewals] = useState<AdminRenewalRow[]>([]);
+  const [privateTrainings, setPrivateTrainings] = useState<AdminPrivateTrainingRow[]>([]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiGet<MemberRowApi[]>(`/api/admin/members`), apiGet<ClassRow[]>(`/api/admin/classes`)])
-      .then(([ms, cs]) => {
+    Promise.all([
+      apiGet<MemberRowApi[]>(`/api/admin/members`),
+      apiGet<ClassRow[]>(`/api/admin/classes`),
+      apiGet<AdminLeaveRow[]>(`/api/admin/leave-requests`),
+      apiGet<AdminRenewalRow[]>(`/api/admin/renewals`),
+      apiGet<AdminPrivateTrainingRow[]>(`/api/admin/private-trainings`),
+    ])
+      .then(([ms, cs, leaveRows, renewalRows, trainingRows]) => {
         if (active) {
           const parsed = ms.map(parseMemberRow);
           setMembers(parsed);
           setClasses(cs);
+          setLeaves(leaveRows);
+          setRenewals(renewalRows);
+          setPrivateTrainings(trainingRows);
           if (parsed[0]) setSelectedId(parsed[0].id);
           setLoading(false);
         }
@@ -209,6 +239,15 @@ export function FccMemberPage() {
   }, [members, today]);
 
   const selected = members.find((m) => m.id === selectedId) ?? members[0] ?? null;
+
+  const selectedSubmissions = useMemo(() => {
+    if (!selected) return [];
+    return buildSubmissionHistory(
+      leaves.filter((row) => row.memberId === selected.id),
+      renewals.filter((row) => row.memberId === selected.id),
+      privateTrainings.filter((row) => row.memberId === selected.id),
+    );
+  }, [leaves, privateTrainings, renewals, selected]);
 
   const classOptions = classes.filter((c) => c.status === "ACTIVE");
 
@@ -321,8 +360,16 @@ export function FccMemberPage() {
   }
 
   async function refreshMembers() {
-    const ms = (await apiGet<MemberRowApi[]>(`/api/admin/members`)).map(parseMemberRow);
-    setMembers(ms);
+    const [ms, leaveRows, renewalRows, trainingRows] = await Promise.all([
+      apiGet<MemberRowApi[]>(`/api/admin/members`),
+      apiGet<AdminLeaveRow[]>(`/api/admin/leave-requests`),
+      apiGet<AdminRenewalRow[]>(`/api/admin/renewals`),
+      apiGet<AdminPrivateTrainingRow[]>(`/api/admin/private-trainings`),
+    ]);
+    setMembers(ms.map(parseMemberRow));
+    setLeaves(leaveRows);
+    setRenewals(renewalRows);
+    setPrivateTrainings(trainingRows);
     if (ms[0] && !selectedId) setSelectedId(ms[0].id);
   }
 
@@ -555,6 +602,7 @@ export function FccMemberPage() {
               member={selected}
               today={today}
               notice={notice}
+              submissions={selectedSubmissions}
               onRenew={openRenew}
               onAdjustSessions={(delta) => void adjustSessions(selected, delta)}
               sessionBusy={sessionBusyId === selected.id}
@@ -709,6 +757,7 @@ function MemberDetail({
   member,
   today,
   notice,
+  submissions,
   onRenew,
   onAdjustSessions,
   sessionBusy,
@@ -717,6 +766,7 @@ function MemberDetail({
   member: MemberRow;
   today: Date;
   notice: { tone: NoticeTone; text: string } | null;
+  submissions: SubmissionHistoryEntry[];
   onRenew: () => void;
   onAdjustSessions: (delta: number) => void;
   sessionBusy: boolean;
@@ -834,6 +884,41 @@ function MemberDetail({
               </li>
             ))}
         </ul>
+      </div>
+
+      <div className="mt-5 border-t border-border/60 pt-4">
+        <p className="text-sm font-medium">Riwayat pengajuan</p>
+        {submissions.length === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Belum ada pengajuan izin latihan, perpanjangan, atau Private Training.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2.5">
+            {submissions.map((entry) => {
+              const statusView = approvalStatusView(entry.status);
+              return (
+                <li key={entry.key} className="rounded-xl border border-border/50 p-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {entry.kindLabel}
+                      </p>
+                      <p className="mt-0.5 font-medium">{entry.title}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{entry.meta}</p>
+                    </div>
+                    <Badge tone={submissionStatusTone[entry.status]}>{statusView.label}</Badge>
+                  </div>
+                  {entry.detail ? (
+                    <p className="mt-2 text-xs text-muted-foreground">{entry.detail}</p>
+                  ) : null}
+                  {entry.note ? (
+                    <p className="mt-1 text-xs text-muted-foreground">{entry.note}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </div>
   );

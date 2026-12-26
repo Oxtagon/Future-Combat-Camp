@@ -98,6 +98,7 @@ model Member {
   memberships     Membership[]
   renewals        Renewal[]
   privateTrainings PrivateTraining[]
+  leaveRequests   LeaveRequest[]
   notifications   Notification[]
   attendances     Attendance[]
 
@@ -125,6 +126,7 @@ model User {
   attendances      Attendance[]     @relation("AttendanceAdmin")
   renewals         Renewal[]        @relation("RenewalAdmin")
   privateTrainings PrivateTraining[] @relation("PrivateTrainingAdmin")
+  leaveRequests    LeaveRequest[]   @relation("LeaveRequestAdmin")
   scheduleChanges  ScheduleChange[] @relation("ScheduleChangeAdmin")
   expenses         Expense[]        @relation("ExpenseAdmin")
 }
@@ -224,6 +226,25 @@ model PrivateTraining {
   @@index([classId])
 }
 
+model LeaveRequest {
+  id              String         @id @default(cuid())
+  memberId        String
+  member          Member         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  sessionId       String
+  session         Session        @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  reason          String
+  status          ApprovalStatus @default(PENDING)
+  submittedAt     DateTime       @default(now())
+  adminId         String?
+  admin           User?          @relation("LeaveRequestAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  rejectionReason String?
+  decidedAt       DateTime?
+
+  @@unique([memberId, sessionId])
+  @@index([memberId, status])
+  @@index([sessionId])
+}
+
 model ScheduleChange {
   id                    String            @id @default(cuid())
   originalSessionId     String
@@ -291,6 +312,7 @@ model Session {
   capacity           Int             @default(20)
   status             SessionStatus   @default(SCHEDULED)
   attendances        Attendance[]
+  leaveRequests      LeaveRequest[]
   scheduleChanges    ScheduleChange[] @relation("ScheduleChangeOriginal")
   replacementChanges ScheduleChange[] @relation("ScheduleChangeReplacement")
 

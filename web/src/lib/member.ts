@@ -1,4 +1,4 @@
-import { parseIsoDate, toIsoDate } from "./date";
+import { formatDateId, parseIsoDate, toIsoDate } from "./date";
 
 export type MemberCategory = "UMUM" | "PELAJAR";
 export type MemberApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -176,6 +176,30 @@ export type MemberPrivateTrainingMutation = {
   idempotent: boolean;
 };
 
+export type MemberLeaveRequest = {
+  id: string;
+  sessionId: string;
+  reason: string;
+  status: ApprovalStatus;
+  submittedAt: string;
+  rejectionReason: string | null;
+  decidedAt: string | null;
+  admin: { id: string; name: string } | null;
+  session: {
+    id: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    classId: string;
+    class: { id: string; jenis: string };
+  };
+};
+
+export type MemberLeaveRequestMutation = {
+  leaveRequest: MemberLeaveRequest;
+  idempotent: boolean;
+};
+
 export type AttendanceQrResponse = {
   attendanceId: string;
   status: "PENDING";
@@ -310,6 +334,23 @@ export function upcomingWeekdayLabels(
   );
 }
 
+export function remainingSessionCount(
+  sessions: MemberScheduleSession[],
+  classId: string,
+  endDate: string,
+  now = new Date(),
+): number {
+  const today = toIsoDate(now);
+  const end = apiDateOnly(endDate);
+  return sessions.filter((session) => {
+    if (session.classId !== classId) return false;
+    if (session.status !== "SCHEDULED") return false;
+    if (session.scheduleChange?.type === "LIBUR") return false;
+    const date = apiDateOnly(session.date);
+    return date >= today && date <= end;
+  }).length;
+}
+
 export function uniqueSessionTimes(
   sessions: MemberScheduleSession[],
   now = new Date(),
@@ -327,6 +368,18 @@ export function uniqueSessionTimes(
     slots.push({ startTime: session.startTime, endTime: session.endTime });
   }
   return slots.sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+export function isScheduleChangeActive(
+  change: MemberScheduleChange,
+  originalSession: MemberScheduleSession,
+  todayIso: string,
+): boolean {
+  if (apiDateOnly(originalSession.date) >= todayIso) return true;
+  return Boolean(
+    change.replacementSession &&
+      apiDateOnly(change.replacementSession.date) >= todayIso,
+  );
 }
 
 export function getScheduleChangesForClass(schedule: MemberScheduleResponse): {
@@ -391,6 +444,23 @@ export function membershipPackageOptions(
   ];
 }
 
+// QD111: izin latihan maksimal 2 pengajuan per member per bulan kalender (UTC).
+export const MONTHLY_LEAVE_REQUEST_LIMIT = 2;
+
+export function countMonthlyLeaveRequests(
+  requests: Pick<MemberLeaveRequest, "submittedAt">[],
+  now = new Date(),
+): number {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  return requests.filter((request) => {
+    const submitted = new Date(request.submittedAt);
+    return (
+      submitted.getUTCFullYear() === year && submitted.getUTCMonth() === month
+    );
+  }).length;
+}
+
 export function approvalStatusView(status: ApprovalStatus): {
   label: string;
   tone: "pending" | "approved" | "rejected";
@@ -423,4 +493,98 @@ export function formatDateTimeId(value: string): string {
     minute: "2-digit",
   }).format(date);
   return `${datePart} · ${timePart}`;
+}
+
+export type SubmissionHistoryKind = "leave" | "renewal" | "private";
+
+export type SubmissionHistoryEntry = {
+  key: string;
+  kind: SubmissionHistoryKind;
+  kindLabel: string;
+  title: string;
+  meta: string;
+  detail: string | null;
+  status: ApprovalStatus;
+  submittedAt: string;
+  note: string | null;
+  noteTone: "pending" | "approved" | "rejected" | null;
+};
+
+type DecidableSubmission = {
+  status: ApprovalStatus;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  admin: { id: string; name: string } | null;
+};
+
+function decisionHistory(
+  item: DecidableSubmission,
+  approvedVerb: "Disetujui" | "Dikonfirmasi",
+  rejectedLabel: string,
+): Pick<SubmissionHistoryEntry, "note" | "noteTone"> {
+  if (item.status === "PENDING") {
+    return { note: "Menunggu verifikasi admin.", noteTone: "pending" };
+  }
+  if (item.status === "APPROVED") {
+    if (!item.decidedAt) return { note: null, noteTone: null };
+    return {
+      note: `${approvedVerb} ${formatDateTimeId(item.decidedAt)}${item.admin ? ` oleh ${item.admin.name}` : " admin"}.`,
+      noteTone: "approved",
+    };
+  }
+  if (!item.rejectionReason) return { note: null, noteTone: null };
+  return {
+    note: `${rejectedLabel}: ${item.rejectionReason}`,
+    noteTone: "rejected",
+  };
+}
+
+export function buildSubmissionHistory(
+  leaves: MemberLeaveRequest[],
+  renewals: MemberRenewal[],
+  privateTrainings: MemberPrivateTraining[],
+): SubmissionHistoryEntry[] {
+  const entries: SubmissionHistoryEntry[] = [];
+
+  for (const leave of leaves) {
+    entries.push({
+      key: `leave-${leave.id}`,
+      kind: "leave",
+      kindLabel: "Izin latihan",
+      title: `${leave.session.class.jenis} · ${formatDateId(apiDateOnly(leave.session.date))}`,
+      meta: `Sesi ${formatTimeRange(leave.session.startTime, leave.session.endTime)} · Diajukan ${formatDateTimeId(leave.submittedAt)}`,
+      detail: `Alasan izin: ${leave.reason}`,
+      status: leave.status,
+      submittedAt: leave.submittedAt,
+      ...decisionHistory(leave, "Disetujui", "Alasan penolakan"),
+    });
+  }
+  for (const renewal of renewals) {
+    entries.push({
+      key: `renewal-${renewal.id}`,
+      kind: "renewal",
+      kindLabel: "Perpanjangan",
+      title: `${renewal.packageMonths} Bulan · ${renewal.class.jenis}`,
+      meta: `Diajukan ${formatDateTimeId(renewal.submittedAt)}`,
+      detail: null,
+      status: renewal.status,
+      submittedAt: renewal.submittedAt,
+      ...decisionHistory(renewal, "Dikonfirmasi", "Alasan"),
+    });
+  }
+  for (const training of privateTrainings) {
+    entries.push({
+      key: `private-${training.id}`,
+      kind: "private",
+      kindLabel: "Private training",
+      title: `${formatDateId(apiDateOnly(training.date))} · ${formatPrivateTrainingTime(training.time)}`,
+      meta: `${training.class.jenis} · Diajukan ${formatDateTimeId(training.submittedAt)}`,
+      detail: training.notes ? `Keterangan: ${training.notes}` : null,
+      status: training.status,
+      submittedAt: training.submittedAt,
+      ...decisionHistory(training, "Disetujui", "Alasan"),
+    });
+  }
+
+  return entries.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }

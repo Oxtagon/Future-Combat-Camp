@@ -31,6 +31,12 @@ export type CellToCardLegendItem =
   | { label: string; tone: CellToCardLegendTone; accent?: never }
   | { label: string; accent: CalendarEventAccent; tone?: never };
 
+export type CellToCardCalendarAction = {
+  href?: string;
+  onClick?: () => void;
+  label: string;
+};
+
 export type CellToCardCalendarEvent = {
   date: number;
   title: string;
@@ -39,11 +45,8 @@ export type CellToCardCalendarEvent = {
   status: CalendarEventStatus;
   accent?: CalendarEventAccent;
   weekLabel?: string;
-  action?: {
-    href?: string;
-    onClick?: () => void;
-    label: string;
-  };
+  action?: CellToCardCalendarAction;
+  actions?: CellToCardCalendarAction[];
 };
 
 export type CellToCardCalendarExpansionProps = {
@@ -160,8 +163,7 @@ export function CellToCardCalendarExpansion({
     }, 500);
   }, []);
 
-  const runAction = () => {
-    const action = selected?.action;
+  const runAction = (action?: CellToCardCalendarAction) => {
     if (!action?.onClick) return;
 
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
@@ -265,6 +267,13 @@ export function CellToCardCalendarExpansion({
       ))}
     </>
   );
+
+  const selectedActions = selected
+    ? [
+        ...(selected.actions ?? []),
+        ...(selected.action ? [selected.action] : []),
+      ]
+    : [];
 
   return (
     <>
@@ -441,16 +450,27 @@ export function CellToCardCalendarExpansion({
                 </div>
               </div>
 
-              {selected.action ? (
+              {selectedActions.length > 0 ? (
                 <div className="fcc-cal-expanded-actions">
-                  {selected.action.href ? (
-                    <Link href={selected.action.href} className="fcc-cal-action">
-                      {selected.action.label}
-                    </Link>
-                  ) : (
-                    <button type="button" className="fcc-cal-action" onClick={runAction}>
-                      {selected.action.label}
-                    </button>
+                  {selectedActions.map((action, index) =>
+                    action.href ? (
+                      <Link
+                        key={`${action.label}-${index}`}
+                        href={action.href}
+                        className="fcc-cal-action"
+                      >
+                        {action.label}
+                      </Link>
+                    ) : (
+                      <button
+                        key={`${action.label}-${index}`}
+                        type="button"
+                        className="fcc-cal-action"
+                        onClick={() => runAction(action)}
+                      >
+                        {action.label}
+                      </button>
+                    ),
                   )}
                 </div>
               ) : null}
@@ -911,7 +931,9 @@ const CSS = `
   }
   .fcc-cal-expanded-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 8px;
     padding: 0 16px 14px;
   }
   .fcc-cal-action {
