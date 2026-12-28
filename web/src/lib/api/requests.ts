@@ -1,7 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
-import { MONTHLY_LEAVE_REQUEST_LIMIT, renewalAmount } from "@/lib/member";
+import {
+  MONTHLY_LEAVE_REQUEST_LIMIT,
+  membershipTrainingSessions,
+  renewalAmount,
+} from "@/lib/member";
 import { ApiError } from "./errors";
 import {
   addDays,
@@ -166,6 +170,9 @@ export async function decideRenewal(
       return { idempotent: false };
     }
 
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Member" WHERE "id" = ${renewal.memberId} FOR UPDATE
+    `;
     const member = await tx.member.findUnique({ where: { id: renewal.memberId } });
     if (!member || member.status !== "APPROVED") {
       throw new ApiError(409, "Member belum aktif.");
@@ -181,7 +188,12 @@ export async function decideRenewal(
         : today;
     const period = membershipPeriod(start, renewal.packageMonths);
     const amount = renewalAmount(member.category, renewal.packageMonths);
+    const addedSessions = membershipTrainingSessions(renewal.packageMonths);
 
+    await tx.member.update({
+      where: { id: renewal.memberId },
+      data: { trainingSessions: { increment: addedSessions } },
+    });
     const transaction = await tx.transaction.create({
       data: {
         type: "MEMBERSHIP",

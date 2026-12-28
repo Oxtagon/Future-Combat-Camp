@@ -250,6 +250,14 @@ export async function correctAttendance(
       },
     });
 
+    if (attendance.status !== "APPROVED" && decision === "APPROVED") {
+      await tx.$executeRaw`
+        UPDATE "Member"
+        SET "trainingSessions" = GREATEST("trainingSessions" - 1, 0)
+        WHERE "id" = ${attendance.memberId}
+      `;
+    }
+
     if (attendance.qrTokenId) {
       await tx.qrToken.update({
         where: { id: attendance.qrTokenId },

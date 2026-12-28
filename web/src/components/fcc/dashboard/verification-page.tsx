@@ -44,7 +44,7 @@ type QrState = {
     class: { id: string; jenis: string };
   } | null;
   transaction: { id: string; amount: number; paymentMethod: string; status: string; confirmedAt: string } | null;
-} | null;
+};
 
 type NoticeState = { tone: "success" | "info" | "error"; text: string } | null;
 
@@ -54,7 +54,7 @@ export function FccVerificationPage() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [actionNotice, setActionNotice] = useState<NoticeState>(null);
-  const [selected, setSelected] = useState<QrState>(null);
+  const [selected, setSelected] = useState<QrState | null>(null);
   const [loading, setLoading] = useState(false);
   const [deciding, setDeciding] = useState(false);
 
@@ -63,7 +63,7 @@ export function FccVerificationPage() {
     setActionNotice(null);
   }
 
-  async function applyCodeSearch(rawValue: string) {
+  async function applyCodeSearch(rawValue: string, autoApprove = false) {
     const entered = rawValue.trim();
     if (!entered) {
       setSearchNotice({ tone: "error", text: "Masukkan kode QR atau scan dulu." });
@@ -72,12 +72,21 @@ export function FccVerificationPage() {
     setLoading(true);
     setSearchNotice(null);
     try {
-      const state = await apiGet<QrState>(`/api/admin/qr/${encodeURIComponent(entered)}`);
+      const state = autoApprove
+        ? await apiPostJson<QrState>(
+            `/api/admin/qr/${encodeURIComponent(entered)}/decision`,
+            { decision: "APPROVED" },
+          )
+        : await apiGet<QrState>(`/api/admin/qr/${encodeURIComponent(entered)}`);
       setSelected(state);
       resetActionFields();
       setSearchNotice({
         tone: "success",
-        text: `Kode ${entered} ditemukan.`,
+        text: autoApprove
+          ? state.token.type === "VISIT"
+            ? "Visit disetujui otomatis dan tercatat di keuangan."
+            : "Absensi disetujui otomatis."
+          : `Kode ${entered} ditemukan.`,
       });
     } catch (err: unknown) {
       setSelected(null);
@@ -97,7 +106,7 @@ export function FccVerificationPage() {
   function handleQrDetected(value: string) {
     setCameraOpen(false);
     setCode(value);
-    applyCodeSearch(value);
+    applyCodeSearch(value, true);
   }
 
   async function decide(decision: "APPROVED" | "REJECTED") {
@@ -204,7 +213,7 @@ export function FccVerificationPage() {
                 <div className="min-w-0">
                   <h3 className="truncate text-xl font-medium">{isAttendance ? item.attendance?.member.name : (item.visit?.name ?? "—")}</h3>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    {kindLabel[item.token.type]} · {item.token.status}
+                    {kindLabel[item.token.type]} · {tokenStatusLabel[item.token.status] ?? item.token.status}
                   </p>
                 </div>
               </div>
@@ -219,9 +228,9 @@ export function FccVerificationPage() {
               </Badge>
             </div>
 
-            <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
+            <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
               <div className="min-w-0">
-                <dl className="mt-5 space-y-2 text-sm">
+                <dl className="space-y-2 text-sm">
                   <DetailRow label="Kode" value={item.token.token} />
                   {isAttendance ?
                     <>
@@ -261,22 +270,26 @@ export function FccVerificationPage() {
                     Nominal dihitung otomatis berdasarkan kategori dan jumlah orang, lalu disimpan ke keuangan saat visit disetujui. Metode: Tunai di camp.
                   </p>
                 )}
-                <Field label="Alasan (wajib jika menolak)">
-                  <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Contoh: data tidak lengkap" className={cn(fieldClassName, "h-auto py-3")} />
-                </Field>
+                {item.token.status === "PENDING" ?
+                  <>
+                    <Field label="Alasan (wajib jika menolak)">
+                      <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Contoh: data tidak lengkap" className={cn(fieldClassName, "h-auto py-3")} />
+                    </Field>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button type="button" disabled={deciding} onClick={() => decide("APPROVED")} className="h-12 flex-1 rounded-full text-sm font-medium">
-                    {deciding ?
-                      "Memproses..."
-                    : isAttendance ?
-                      "Setujui absensi"
-                    : "Setujui visit"}
-                  </Button>
-                  <Button type="button" variant="outline" disabled={deciding || !reason.trim()} onClick={() => decide("REJECTED")} className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium">
-                    Tolak
-                  </Button>
-                </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button type="button" disabled={deciding} onClick={() => decide("APPROVED")} className="h-12 flex-1 rounded-full text-sm font-medium">
+                        {deciding ?
+                          "Memproses..."
+                        : isAttendance ?
+                          "Setujui absensi"
+                        : "Setujui visit"}
+                      </Button>
+                      <Button type="button" variant="outline" disabled={deciding || !reason.trim()} onClick={() => decide("REJECTED")} className="h-12 flex-1 rounded-full border-border bg-card text-sm font-medium">
+                        Tolak
+                      </Button>
+                    </div>
+                  </>
+                : null}
 
                 {actionNotice ?
                   <div className="mt-3">

@@ -81,18 +81,25 @@ export function validateVisitInput(body: Record<string, unknown>): VisitInput {
 
   const name = requiredString(body.name, "Nama", { min: 2, max: 120 });
   const contact = requiredPhone(body.contact ?? body.phone);
-  const birthDate = requiredDateOnly(body.birthDate, "Tanggal lahir");
-  assertNotFutureDate(birthDate, "Tanggal lahir");
+  let birthDate: Date | null = null;
+  if (body.birthDate !== undefined && body.birthDate !== null && body.birthDate !== "") {
+    birthDate = requiredDateOnly(body.birthDate, "Tanggal lahir");
+    assertNotFutureDate(birthDate, "Tanggal lahir");
+  }
   const gender = requiredGender(body.gender);
   return { name, contact, birthDate, gender, groupCount: null, classId, category };
 }
 
+// PRD FR-07: kelas hanya Boxing dan Muay Thai.
+const CAMP_CLASS_NAMES = new Set(["boxing", "muay thai"]);
+
 export async function listActiveClasses() {
-  return prisma.class.findMany({
+  const classes = await prisma.class.findMany({
     where: { status: "ACTIVE" },
     orderBy: { jenis: "asc" },
     select: { id: true, jenis: true, status: true },
   });
+  return classes.filter((item) => CAMP_CLASS_NAMES.has(item.jenis.trim().toLowerCase()));
 }
 
 async function requireActiveClass(classId: string) {

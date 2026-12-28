@@ -491,6 +491,13 @@ export function renewalAmount(category: MemberCategory, packageMonths: number): 
   return MEMBERSHIP_MONTHLY_RATES[category] * packageMonths;
 }
 
+// QD127: setiap 1 bulan paket membership memberi 13 sesi latihan.
+export const MEMBERSHIP_SESSIONS_PER_MONTH = 13;
+
+export function membershipTrainingSessions(packageMonths: number): number {
+  return MEMBERSHIP_SESSIONS_PER_MONTH * packageMonths;
+}
+
 export function membershipPackageOptions(
   category: MemberCategory,
 ): MembershipPackageOption[] {

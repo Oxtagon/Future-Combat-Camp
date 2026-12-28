@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Barcode, User, Users } from "lucide-react";
 import { PublicPageShell, PublicToast } from "@/components/fcc/user/public-shell";
-import { PublicDateField, PublicField, PublicFormPage, PublicInput, PublicSelect, PublicSubmitButton } from "@/components/fcc/user/public-form";
+import { PublicField, PublicFormPage, PublicInput, PublicSelect, PublicSubmitButton } from "@/components/fcc/user/public-form";
 import {
   VisitorQrSheet,
   type VisitorQrData,
@@ -28,7 +28,6 @@ const modeOptions = [
 
 export default function VisitorPage() {
   const [mode, setMode] = useState<VisitorMode>("self");
-  const [birthDate, setBirthDate] = useState("");
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
   const [visitor, setVisitor] = useState<VisitorQrDetails>(emptyVisitor);
@@ -58,7 +57,6 @@ export default function VisitorPage() {
   const switchMode = (next: VisitorMode) => {
     if (next === mode) return;
     setMode(next);
-    setBirthDate("");
     setNotice(null);
   };
 
@@ -86,7 +84,6 @@ export default function VisitorPage() {
               visitorType: "self",
               name,
               contact: phone,
-              birthDate,
               gender: String(data.get("gender") ?? ""),
               classId,
               category,
@@ -160,21 +157,15 @@ export default function VisitorPage() {
                 <PublicInput id="visitor-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="08123******" required />
               </PublicField>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <PublicField label="Umur" htmlFor="visitor-birth-date" required>
-                  <PublicDateField id="visitor-birth-date" value={birthDate} onChange={setBirthDate} />
-                </PublicField>
-
-                <PublicField label="Jenis Kelamin" htmlFor="visitor-gender" required>
-                  <PublicSelect id="visitor-gender" name="gender" required defaultValue="">
-                    <option value="" disabled>
-                      Jenis kelamin
-                    </option>
-                    <option value="laki-laki">Laki-laki</option>
-                    <option value="perempuan">Perempuan</option>
-                  </PublicSelect>
-                </PublicField>
-              </div>
+              <PublicField label="Jenis Kelamin" htmlFor="visitor-gender" required>
+                <PublicSelect id="visitor-gender" name="gender" required defaultValue="">
+                  <option value="" disabled>
+                    Jenis kelamin
+                  </option>
+                  <option value="laki-laki">Laki-laki</option>
+                  <option value="perempuan">Perempuan</option>
+                </PublicSelect>
+              </PublicField>
             </>
           ) : (
             <>

@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tryRecordAuditLog } from "@/lib/auth/audit";
 import { hashPassword } from "@/lib/auth/password";
+import { membershipTrainingSessions, renewalAmount } from "@/lib/member";
 import { ApiError } from "./errors";
 import { expireMemberPasses } from "./membership";
 import {
@@ -132,7 +133,6 @@ export async function extendMemberMembership(
   now = new Date(),
 ) {
   const packageMonths = requiredInt(body.packageMonths, "Paket", { min: 1, max: 12 });
-  const amount = requiredInt(body.amount, "Nominal", { min: 1 });
   const paymentMethod =
     optionalString(body.paymentMethod, "Metode pembayaran", { max: 80 }) ??
     "Tunai di camp";
@@ -162,7 +162,13 @@ export async function extendMemberMembership(
         ? addDays(startOfUtcDay(latest.endDate), 1)
         : today;
     const period = membershipPeriod(start, packageMonths);
+    const amount = renewalAmount(member.category, packageMonths);
+    const addedSessions = membershipTrainingSessions(packageMonths);
 
+    await tx.member.update({
+      where: { id: memberId },
+      data: { trainingSessions: { increment: addedSessions } },
+    });
     const transaction = await tx.transaction.create({
       data: {
         type: "MEMBERSHIP",
@@ -194,7 +200,7 @@ export async function extendMemberMembership(
       membershipId: result.membership.id,
       transactionId: result.transaction.id,
       packageMonths,
-      amount,
+      amount: result.transaction.amount,
       startDate: parseDateOnlyValue(result.membership.startDate),
       endDate: parseDateOnlyValue(result.membership.endDate),
     },
@@ -387,12 +393,6 @@ export async function decideMemberRegistration(
     decision === "REJECTED"
       ? requiredString(body.reason, "Alasan penolakan", { min: 3, max: 500 })
       : null;
-  const amount =
-    decision === "APPROVED" ? requiredInt(body.amount, "Nominal", { min: 1 }) : null;
-  const paymentMethod =
-    decision === "APPROVED"
-      ? requiredString(body.paymentMethod, "Metode pembayaran", { max: 80 })
-      : null;
   const category =
     decision === "APPROVED" ? (optionalString(body.category, "Kategori transaksi", { max: 100 }) ?? "Membership") : null;
 
@@ -446,7 +446,13 @@ export async function decideMemberRegistration(
       : today;
     const period = membershipPeriod(start, 1);
 
-    await tx.member.update({ where: { id: memberId }, data: { status: "APPROVED" } });
+    await tx.member.update({
+      where: { id: memberId },
+      data: {
+        status: "APPROVED",
+        trainingSessions: { increment: membershipTrainingSessions(1) },
+      },
+    });
     await tx.user.updateMany({
       where: { memberId },
       data: { status: "APPROVED" },
@@ -464,8 +470,8 @@ export async function decideMemberRegistration(
         type: "MEMBERSHIP",
         referenceId: memberId,
         category: category ?? "Membership",
-        amount: amount ?? 0,
-        paymentMethod: paymentMethod ?? "",
+        amount: renewalAmount(existing.category, 1),
+        paymentMethod: "Tunai di camp",
         status: "PAID",
         confirmedAt: now,
       },

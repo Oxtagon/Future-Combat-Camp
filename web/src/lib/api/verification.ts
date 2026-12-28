@@ -186,6 +186,11 @@ export async function decideQr(
         where: { id: attendance.id },
         data: { status: "APPROVED", adminId, waktu: now },
       });
+      await tx.$executeRaw`
+        UPDATE "Member"
+        SET "trainingSessions" = GREATEST("trainingSessions" - 1, 0)
+        WHERE "id" = ${attendance.memberId}
+      `;
       await tx.auditLog.create({
         data: {
           actorType: "ADMIN",

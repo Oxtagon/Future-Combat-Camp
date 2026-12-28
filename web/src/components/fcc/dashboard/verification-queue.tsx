@@ -141,7 +141,6 @@ export function VerificationQueueSection() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
-  const [nominal, setNominal] = useState("");
   const [reason, setReason] = useState("");
   const [formNotice, setFormNotice] = useState<NoticeState>(null);
   const [busy, setBusy] = useState(false);
@@ -189,20 +188,12 @@ export function VerificationQueueSection() {
 
   function openItem(next: Selected) {
     setSelected(next);
-    setNominal("");
     setReason("");
     setFormNotice(null);
   }
 
   async function decide(decision: "APPROVED" | "REJECTED") {
     if (!selected || busy) return;
-    const needsPayment = selected.kind === "registration";
-    const value = Number(nominal);
-
-    if (decision === "APPROVED" && needsPayment && (!Number.isFinite(value) || value <= 0)) {
-      setFormNotice({ tone: "error", text: "Nominal harus lebih dari nol." });
-      return;
-    }
     if (decision === "REJECTED" && reason.trim().length < 3) {
       setFormNotice({ tone: "error", text: "Isi alasan penolakan minimal 3 karakter." });
       return;
@@ -210,10 +201,6 @@ export function VerificationQueueSection() {
 
     const body: Record<string, unknown> = { decision };
     if (decision === "REJECTED") body.reason = reason.trim();
-    if (decision === "APPROVED" && needsPayment) {
-      body.amount = value;
-      body.paymentMethod = "Tunai di camp";
-    }
 
     const endpoint =
       selected.kind === "registration"
@@ -254,7 +241,10 @@ export function VerificationQueueSection() {
     trainings.length +
     leaves.length +
     callouts.length;
-  const needsPayment = selected?.kind === "registration";
+  const registrationTotal =
+    selected?.kind === "registration"
+      ? renewalAmount(selected.item.category, 1)
+      : 0;
   const renewalTotal =
     selected?.kind === "renewal"
       ? renewalAmount(selected.item.member.category, selected.item.packageMonths)
@@ -266,10 +256,6 @@ export function VerificationQueueSection() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-xl font-medium">Antrean verifikasi</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pendaftaran, perpanjangan, Private Training, izin latihan, dan
-              callout yang menunggu keputusan Admin.
-            </p>
           </div>
           <Button
             type="button"
@@ -494,6 +480,11 @@ export function VerificationQueueSection() {
               </dl>
 
               <div className="mt-4 space-y-3">
+                {selected.kind === "registration" ? (
+                  <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-right text-sm font-bold text-foreground">
+                    Rp {registrationTotal.toLocaleString("id-ID")}
+                  </p>
+                ) : null}
                 {selected.kind === "renewal" ? (
                   <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
                     Nominal otomatis:{" "}
@@ -516,24 +507,6 @@ export function VerificationQueueSection() {
                     Keputusan dikirim sebagai notifikasi ke member terkait.
                   </p>
                 ) : null}
-                {needsPayment ? (
-                  <>
-                    <Field label="Nominal diterima (Rp)">
-                      <input
-                        type="number"
-                        min={0}
-                        value={nominal}
-                        onChange={(event) => setNominal(event.target.value)}
-                        placeholder="Diisi admin setelah pembayaran tunai diterima"
-                        className={fieldClassName}
-                      />
-                    </Field>
-                    <p className="text-xs text-muted-foreground">
-                      Metode pembayaran: Tunai di camp.
-                    </p>
-                  </>
-                ) : null}
-
                 <Field label="Alasan (wajib jika menolak)">
                   <textarea
                     value={reason}
@@ -549,7 +522,7 @@ export function VerificationQueueSection() {
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
                     type="button"
-                    disabled={busy || (needsPayment && Number(nominal) <= 0)}
+                    disabled={busy}
                     onClick={() => void decide("APPROVED")}
                     className="h-12 flex-1 rounded-full text-sm font-medium"
                   >
@@ -565,9 +538,6 @@ export function VerificationQueueSection() {
                     Tolak
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Admin, waktu, dan alasan tercatat di audit log.
-                </p>
               </div>
             </>
           ) : null}

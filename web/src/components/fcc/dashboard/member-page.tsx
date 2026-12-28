@@ -18,6 +18,7 @@ import { formatDateId } from "@/lib/date";
 import {
   approvalStatusView,
   buildSubmissionHistory,
+  renewalAmount,
   type MemberLeaveRequest,
   type MemberPrivateTraining,
   type MemberRenewal,
@@ -126,6 +127,12 @@ const statusTone: Record<MemberStatus, BadgeTone> = {
   Pending: "ending",
 };
 
+function membershipRangeLabel(row: MemberRow): string {
+  if (row.status === "PENDING") return "Menunggu persetujuan";
+  const latest = [...row.memberships].sort((a, b) => b.endDate.getTime() - a.endDate.getTime())[0];
+  return latest ? `${formatDateId(latest.startDate)} – ${formatDateId(latest.endDate)}` : "—";
+}
+
 function derivedStatus(row: MemberRow, today: Date): MemberStatus {
   if (row.status === "PENDING") return "Pending";
   if (row.status === "REJECTED") return "Tidak aktif";
@@ -160,7 +167,6 @@ export function FccMemberPage() {
   const [addError, setAddError] = useState<string | null>(null);
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewPackage, setRenewPackage] = useState("3");
-  const [renewNominal, setRenewNominal] = useState("");
   const [renewError, setRenewError] = useState<string | null>(null);
   const [savingRenew, setSavingRenew] = useState(false);
   const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
@@ -239,6 +245,7 @@ export function FccMemberPage() {
   }, [members, today]);
 
   const selected = members.find((m) => m.id === selectedId) ?? members[0] ?? null;
+  const renewAmount = selected ? renewalAmount(selected.category, Number(renewPackage)) : 0;
 
   const selectedSubmissions = useMemo(() => {
     if (!selected) return [];
@@ -261,34 +268,27 @@ export function FccMemberPage() {
     if (!selected || selected.status !== "APPROVED") return;
     setDetailOpen(false);
     setRenewPackage("3");
-    setRenewNominal("");
     setRenewError(null);
     setRenewOpen(true);
   }
 
   async function saveRenewal() {
     if (!selected || savingRenew) return;
-    const nominal = Number(renewNominal);
-    if (!Number.isFinite(nominal) || nominal <= 0) {
-      setRenewError("Isi nominal pembayaran tunai lebih dari nol.");
-      return;
-    }
     setSavingRenew(true);
     setRenewError(null);
     try {
       const result = await apiPostJson<{
         membership: { startDate: string; endDate: string };
+        transaction: { amount: number };
       }>(`/api/admin/members/${selected.id}/membership`, {
         packageMonths: Number(renewPackage),
-        amount: nominal,
       });
       await refreshMembers();
       setRenewOpen(false);
-      setRenewNominal("");
       setDetailOpen(true);
       setNotice({
         tone: "success",
-        text: `Pembayaran Rp ${nominal.toLocaleString("id-ID")} dikonfirmasi. Masa aktif baru ${formatDateId(new Date(result.membership.startDate))} – ${formatDateId(new Date(result.membership.endDate))}.`,
+        text: `Pembayaran Rp ${result.transaction.amount.toLocaleString("id-ID")} dikonfirmasi. Masa aktif baru ${formatDateId(new Date(result.membership.startDate))} – ${formatDateId(new Date(result.membership.endDate))}.`,
       });
     } catch (err) {
       setRenewError(err instanceof Error ? err.message : "Gagal memperpanjang membership.");
@@ -462,13 +462,13 @@ export function FccMemberPage() {
           {filtered.length > 0 ? (
             <>
               <div className="mt-4 hidden overflow-x-auto lg:block">
-                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[880px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-border/60 text-xs text-muted-foreground">
                       <th className="pb-3 pr-3 font-medium">Nama</th>
                       <th className="pb-3 pr-3 font-medium">Kategori</th>
                       <th className="pb-3 pr-3 font-medium">Kelas</th>
-                      <th className="pb-3 pr-3 font-medium">Sesi latihan</th>
+                      <th className="pb-3 pr-3 font-medium">Sisa sesi</th>
                       <th className="pb-3 pr-3 font-medium">Masa aktif</th>
                       <th className="pb-3 pr-3 font-medium">Status</th>
                       <th className="pb-3 text-right font-medium">Aksi</th>
@@ -477,9 +477,6 @@ export function FccMemberPage() {
                   <tbody>
                     {filtered.map((member) => {
                       const s = derivedStatus(member, today);
-                      const latest = member.memberships
-                        .filter((m) => m.status === "ACTIVE")
-                        .sort((a, b) => b.endDate.getTime() - a.endDate.getTime())[0];
                       return (
                         <tr
                           key={member.id}
@@ -506,8 +503,8 @@ export function FccMemberPage() {
                           <td className="py-2.5 pr-3 text-muted-foreground tabular-nums">
                             {member.trainingSessions}
                           </td>
-                          <td className="py-2.5 pr-3 text-muted-foreground">
-                            {member.status === "PENDING" ? "Menunggu persetujuan" : latest ? `${formatDateId(latest.startDate)} – ${formatDateId(latest.endDate)}` : "—"}
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">
+                            {membershipRangeLabel(member)}
                           </td>
                           <td className="py-2.5 pr-3">
                             <Badge tone={statusTone[s]}>{s}</Badge>
@@ -557,7 +554,7 @@ export function FccMemberPage() {
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/40 pt-3">
                         <p className="min-w-0 truncate text-xs text-muted-foreground">
-                          {member.status === "PENDING" ? "Menunggu persetujuan" : "—"}
+                          {membershipRangeLabel(member)}
                         </p>
                         <Badge tone={statusTone[s]} className="shrink-0">{s}</Badge>
                       </div>
@@ -623,7 +620,7 @@ export function FccMemberPage() {
               <div>
                 <SheetTitle className="text-xl font-semibold tracking-tight">Perpanjang Membership</SheetTitle>
                 <SheetDescription className="mt-1 text-sm text-muted-foreground">
-                  {selected?.name} · pilih paket dan isi nominal pembayaran tunai.
+                  {selected?.name} · pilih paket; nominal dihitung otomatis.
                 </SheetDescription>
               </div>
               <SheetClose render={<button type="button" aria-label="Tutup perpanjangan" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.05] text-foreground transition-colors hover:bg-foreground/[0.09]"><X className="size-5" /></button>} />
@@ -643,19 +640,14 @@ export function FccMemberPage() {
                 ]}
               />
             </Field>
-            <Field label="Nominal diterima (Rp)">
+            <Field label="Nominal diterima">
               <input
-                type="number"
-                min={1}
-                value={renewNominal}
-                onChange={(event) => setRenewNominal(event.target.value)}
-                placeholder="Diisi admin setelah pembayaran tunai diterima"
-                className={fieldClassName}
+                readOnly
+                value={`Rp ${renewAmount.toLocaleString("id-ID")}`}
+                aria-label="Nominal diterima otomatis"
+                className={cn(fieldClassName, "font-medium tabular-nums")}
               />
             </Field>
-            <p className="text-xs text-muted-foreground">
-              Periode baru memakai bulan kalender dan mulai setelah tanggal akhir periode lama (Q2/Q3). Pembayaran tunai di camp dicatat sebagai pemasukan.
-            </p>
             {renewError ? <Notice tone="error">{renewError}</Notice> : null}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
@@ -803,8 +795,8 @@ function MemberDetail({
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border/60 p-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium">Sesi latihan</p>
-          <p className="text-xs text-muted-foreground">Atur jumlah sesi latihan member.</p>
+          <p className="text-sm font-medium">Sisa sesi</p>
+          <p className="text-xs text-muted-foreground">Atur sisa sesi latihan member.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button

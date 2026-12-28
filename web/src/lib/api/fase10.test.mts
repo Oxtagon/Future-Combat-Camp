@@ -360,6 +360,7 @@ test("total dashboard cocok dengan data mentah dan berubah sesuai data baru", as
 test("koreksi absensi idempoten dan tercatat di audit log", async () => {
   const classRow = await createTempClass(`Test Muay ${unique("Class")}`);
   const member = await createApprovedMember(classRow.id);
+  await prisma.member.update({ where: { id: member.id }, data: { trainingSessions: 2 } });
   const today = validation.startOfUtcDay(new Date());
   const session = await prisma.session.create({
     data: {
@@ -381,12 +382,20 @@ test("koreksi absensi idempoten dan tercatat di audit log", async () => {
   });
   assert.equal(first.idempotent, false);
   assert.equal(first.attendance.status, "APPROVED");
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: member.id } }))?.trainingSessions,
+    1,
+  );
 
   const second = await attendanceApi.correctAttendance(testAdmin.id, qr.attendanceId, {
     decision: "APPROVED",
     reason: "Member hadir sesuai daftar hadir",
   });
   assert.equal(second.idempotent, true);
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: member.id } }))?.trainingSessions,
+    1,
+  );
 
   const auditCount = await prisma.auditLog.count({
     where: {
@@ -402,12 +411,20 @@ test("koreksi absensi idempoten dan tercatat di audit log", async () => {
   });
   assert.equal(rejected.idempotent, false);
   assert.equal(rejected.attendance.status, "REJECTED");
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: member.id } }))?.trainingSessions,
+    1,
+  );
 
   const rejectedAgain = await attendanceApi.correctAttendance(testAdmin.id, qr.attendanceId, {
     decision: "REJECTED",
     reason: "Salah input kehadiran",
   });
   assert.equal(rejectedAgain.idempotent, true);
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: member.id } }))?.trainingSessions,
+    1,
+  );
   const auditRejected = await prisma.auditLog.count({
     where: {
       activity: "ATTENDANCE_CORRECTED_REJECTED",
@@ -568,7 +585,7 @@ test("Admin memperpanjang membership dan mengatur sesi latihan member", async ()
   const result = await membersApi.extendMemberMembership(
     testAdmin.id,
     member.id,
-    { packageMonths: 3, amount: 1050000 },
+    { packageMonths: 3 },
     now,
   );
   transactionIds.push(result.transaction.id);
@@ -584,7 +601,7 @@ test("Admin memperpanjang membership dan mengatur sesi latihan member", async ()
   );
   assert.equal(result.transaction.status, "PAID");
   assert.equal(result.transaction.amount, 1050000);
-  assert.equal(result.member.trainingSessions, 0);
+  assert.equal(result.member.trainingSessions, 39);
 
   const extendAudit = await prisma.auditLog.count({
     where: { activity: "MEMBER_MEMBERSHIP_EXTENDED", object: `member:${member.id}` },
@@ -592,11 +609,11 @@ test("Admin memperpanjang membership dan mengatur sesi latihan member", async ()
   assert.equal(extendAudit, 1);
 
   const plus = await membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: 2 });
-  assert.equal(plus.trainingSessions, 2);
+  assert.equal(plus.trainingSessions, 41);
   const minus = await membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: -1 });
-  assert.equal(minus.trainingSessions, 1);
+  assert.equal(minus.trainingSessions, 40);
   await assert.rejects(
-    membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: -5 }),
+    membersApi.adjustMemberTrainingSessions(testAdmin.id, member.id, { delta: -41 }),
     (error: unknown) => (error as { status?: number }).status === 409,
   );
   const sessionAudit = await prisma.auditLog.count({

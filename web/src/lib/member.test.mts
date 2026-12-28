@@ -259,6 +259,9 @@ test("helper member: paket perpanjangan mengikuti kategori dan tarif Q18", () =>
     { months: 3, title: "3 Bulan", price: 1_050_000 },
     { months: 6, title: "6 Bulan", price: 2_100_000 },
   ]);
+  assert.equal(helpers.membershipTrainingSessions(1), 13);
+  assert.equal(helpers.membershipTrainingSessions(3), 39);
+  assert.equal(helpers.membershipTrainingSessions(6), 78);
 });
 
 test("helper member: status pengajuan dan format waktu Private Training", () => {

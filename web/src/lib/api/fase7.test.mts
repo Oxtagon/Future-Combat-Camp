@@ -9,6 +9,7 @@ const publicApi = await import(apiHref("public.ts"));
 const membersApi = await import(apiHref("members.ts"));
 const attendanceApi = await import(apiHref("attendance.ts"));
 const verificationApi = await import(apiHref("verification.ts"));
+const financeApi = await import(apiHref("finance.ts"));
 const requestsApi = await import(apiHref("requests.ts"));
 const validation = await import(apiHref("validation.ts"));
 const { hashPassword } = await import(apiHref("../auth/password.ts"));
@@ -140,6 +141,7 @@ after(async () => {
     await prisma.transaction.deleteMany({
       where: { type: "MEMBERSHIP", referenceId: { in: memberIds } },
     });
+    await prisma.leaveRequest.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.notification.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.renewal.deleteMany({ where: { memberId: { in: memberIds } } });
     await prisma.privateTraining.deleteMany({ where: { memberId: { in: memberIds } } });
@@ -175,6 +177,13 @@ after(async () => {
 
 test("validasi pendaftaran publik dan simpan Pending + hash password", async () => {
   const classRow = await createTempClass();
+  const activeClasses = await publicApi.listActiveClasses();
+  assert.ok(activeClasses.length > 0);
+  assert.ok(
+    activeClasses.every((item: { jenis: string }) =>
+      ["Boxing", "Muay Thai"].includes(item.jenis),
+    ),
+  );
   const base = {
     name: "Calon Member Test",
     email: `${unique("reg").toLowerCase()}@example.test`,
@@ -256,6 +265,24 @@ test("Visit membuat QR acak 15 menit tanpa kuota 20", async () => {
     publicApi.createVisitAndQr({ ...base, contact: "abc" }, now),
     (error: unknown) => (error as { status?: number }).status === 422,
   );
+  await assert.rejects(
+    publicApi.createVisitAndQr({ ...base, birthDate: "bukan-tanggal" }, now),
+    (error: unknown) => (error as { status?: number }).status === 422,
+  );
+
+  const withoutBirthDate = await publicApi.createVisitAndQr(
+    {
+      name: "Visitor Tanpa Umur",
+      contact: "081277700011",
+      gender: "perempuan",
+      classId: classRow.id,
+      category: "umum",
+    },
+    now,
+  );
+  visitIds.push(withoutBirthDate.visit.id);
+  assert.equal(withoutBirthDate.visit.birthDate, null);
+  assert.equal(withoutBirthDate.visit.gender, "perempuan");
 
   const group = await publicApi.createVisitAndQr(
     {
@@ -409,6 +436,30 @@ test("persetujuan QR absensi dan visit idempoten serta QR sekali pakai", async (
   );
   assert.equal(groupFirst.transaction?.amount, 100000);
 
+  const visitTransactions = await financeApi.listTransactions({
+    type: "VISIT",
+    status: "PAID",
+    from: null,
+    to: null,
+  });
+  const individualTx = visitTransactions.find(
+    (row: { referenceId: string }) => row.referenceId === visit.visit.id,
+  );
+  assert.ok(individualTx?.visit);
+  assert.equal(individualTx.visit.name, "Visitor Bayar");
+  assert.equal(individualTx.visit.groupCount, null);
+  assert.equal(individualTx.visit.category, "UMUM");
+  assert.equal(individualTx.visit.class.jenis, classRow.jenis);
+  assert.ok(individualTx.confirmedAt);
+  const groupTx = visitTransactions.find(
+    (row: { referenceId: string }) => row.referenceId === groupVisit.visit.id,
+  );
+  assert.ok(groupTx?.visit);
+  assert.equal(groupTx.visit.name, "Group Pelajar Test");
+  assert.equal(groupTx.visit.groupCount, 4);
+  assert.equal(groupTx.visit.category, "PELAJAR");
+  assert.equal(groupTx.visit.class.jenis, classRow.jenis);
+
   await assert.rejects(
     verificationApi.decideQr(
       "VIS-tidak-ada",
@@ -488,21 +539,45 @@ test("persetujuan Member, perpanjangan, dan Private Training idempoten", async (
   const approved = await membersApi.decideMemberRegistration(
     testAdmin.id,
     created.id,
-    { decision: "APPROVED", amount: 350000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED", amount: 1, paymentMethod: "Manual" },
   );
   assert.equal(approved.idempotent, false);
   assert.equal(approved.member.status, "APPROVED");
+  assert.equal(approved.member.trainingSessions, 13);
   assert.equal(approved.membership?.status, "ACTIVE");
+  assert.equal(approved.transaction?.amount, 350000);
+  assert.equal(approved.transaction?.paymentMethod, "Tunai di camp");
+  assert.equal(approved.transaction?.category, "Membership");
   const approvedAgain = await membersApi.decideMemberRegistration(
     testAdmin.id,
     created.id,
-    { decision: "APPROVED", amount: 350000, paymentMethod: "Tunai di camp" },
+    { decision: "APPROVED" },
   );
   assert.equal(approvedAgain.idempotent, true);
   assert.equal(
     await prisma.transaction.count({ where: { type: "MEMBERSHIP", referenceId: created.id } }),
     1,
   );
+
+  const student = await membersApi.createMemberByAdmin(testAdmin.id, {
+    name: "Member Pelajar Admin",
+    email: `${unique("pelajar").toLowerCase()}@example.test`,
+    phone: "081211122244",
+    birthDate: "2005-02-02",
+    gender: "perempuan",
+    category: "pelajar",
+    classId: classRow.id,
+    password: "password123",
+  });
+  memberIds.push(student.id);
+  const approvedStudent = await membersApi.decideMemberRegistration(
+    testAdmin.id,
+    student.id,
+    { decision: "APPROVED" },
+  );
+  assert.equal(approvedStudent.transaction?.amount, 250000);
+  assert.equal(approvedStudent.transaction?.paymentMethod, "Tunai di camp");
+  assert.equal(approvedStudent.member.trainingSessions, 13);
 
   const oldEnd = approved.membership?.endDate;
   assert.ok(oldEnd);
@@ -524,12 +599,26 @@ test("persetujuan Member, perpanjangan, dan Private Training idempoten", async (
   );
   assert.equal(renewed.idempotent, false);
   assert.equal(renewed.renewal.status, "APPROVED");
+  {
+    const afterRenewal = await prisma.member.findUnique({
+      where: { id: created.id },
+      select: { trainingSessions: true },
+    });
+    assert.equal(afterRenewal?.trainingSessions, 26);
+  }
   const renewedAgain = await requestsApi.decideRenewal(
     testAdmin.id,
     renewal.renewal.id,
     { decision: "APPROVED" },
   );
   assert.equal(renewedAgain.idempotent, true);
+  {
+    const afterRenewalAgain = await prisma.member.findUnique({
+      where: { id: created.id },
+      select: { trainingSessions: true },
+    });
+    assert.equal(afterRenewalAgain?.trainingSessions, 26);
+  }
   assert.equal(
     await prisma.transaction.count({ where: { type: "MEMBERSHIP", referenceId: renewal.renewal.id } }),
     1,
@@ -548,6 +637,35 @@ test("persetujuan Member, perpanjangan, dan Private Training idempoten", async (
     memberships[1].startDate.toISOString().slice(0, 10),
     validation.addDays(oldEnd, 1).toISOString().slice(0, 10),
   );
+
+  const membershipTransactions = await financeApi.listTransactions({
+    type: "MEMBERSHIP",
+    status: "PAID",
+    from: null,
+    to: null,
+  });
+  const registrationTx = membershipTransactions.find(
+    (row: { referenceId: string }) => row.referenceId === created.id,
+  );
+  assert.ok(registrationTx?.membership);
+  assert.equal(registrationTx.membership.memberName, "Member Buatan Admin");
+  assert.equal(registrationTx.membership.category, "UMUM");
+  assert.equal(registrationTx.membership.class.jenis, classRow.jenis);
+  assert.ok(registrationTx.confirmedAt);
+  const studentTx = membershipTransactions.find(
+    (row: { referenceId: string }) => row.referenceId === student.id,
+  );
+  assert.ok(studentTx?.membership);
+  assert.equal(studentTx.membership.memberName, "Member Pelajar Admin");
+  assert.equal(studentTx.membership.category, "PELAJAR");
+  assert.equal(studentTx.membership.class.jenis, classRow.jenis);
+  const renewalTx = membershipTransactions.find(
+    (row: { referenceId: string }) => row.referenceId === renewal.renewal.id,
+  );
+  assert.ok(renewalTx?.membership);
+  assert.equal(renewalTx.membership.memberName, "Member Buatan Admin");
+  assert.equal(renewalTx.membership.category, "UMUM");
+  assert.equal(renewalTx.membership.class.jenis, classRow.jenis);
 
   const privateRequest = await requestsApi.createPrivateTraining(created.id, {
     date: "2026-12-30",
@@ -584,4 +702,76 @@ test("persetujuan Member, perpanjangan, dan Private Training idempoten", async (
   );
   const read = await requestsApi.markNotificationRead(created.id, notifications[0].id);
   assert.equal(read.isRead, true);
+});
+
+test("sisa sesi berkurang saat absensi disetujui dan tetap saat izin disetujui", async () => {
+  const classRow = await createTempClass();
+  const created = await membersApi.createMemberByAdmin(testAdmin.id, {
+    name: "Member Sesi Test",
+    email: `${unique("sesi").toLowerCase()}@example.test`,
+    phone: "081211122299",
+    birthDate: "2000-01-01",
+    gender: "laki-laki",
+    category: "umum",
+    classId: classRow.id,
+    password: "password123",
+  });
+  memberIds.push(created.id);
+  const approved = await membersApi.decideMemberRegistration(
+    testAdmin.id,
+    created.id,
+    { decision: "APPROVED" },
+  );
+  assert.equal(approved.member.trainingSessions, 13);
+
+  const today = validation.startOfUtcDay(new Date());
+  const attendanceSession = await prisma.session.create({
+    data: {
+      classId: classRow.id,
+      date: today,
+      startTime: "18:00",
+      endTime: "19:00",
+      capacity: 5,
+      status: "SCHEDULED",
+    },
+    select: { id: true },
+  });
+  sessionIds.push(attendanceSession.id);
+  const qr = await attendanceApi.createAttendanceQr(created.id, {
+    sessionId: attendanceSession.id,
+  });
+  await verificationApi.decideQr(qr.qr.token, { decision: "APPROVED" }, testAdmin.id);
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: created.id } }))?.trainingSessions,
+    12,
+  );
+  await verificationApi.decideQr(qr.qr.token, { decision: "APPROVED" }, testAdmin.id);
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: created.id } }))?.trainingSessions,
+    12,
+  );
+
+  const leaveSession = await prisma.session.create({
+    data: {
+      classId: classRow.id,
+      date: today,
+      startTime: "19:00",
+      endTime: "20:00",
+      capacity: 5,
+      status: "SCHEDULED",
+    },
+    select: { id: true },
+  });
+  sessionIds.push(leaveSession.id);
+  const leave = await requestsApi.createLeaveRequest(created.id, {
+    sessionId: leaveSession.id,
+    reason: "Sakit demam",
+  });
+  await requestsApi.decideLeaveRequest(testAdmin.id, leave.leaveRequest.id, {
+    decision: "APPROVED",
+  });
+  assert.equal(
+    (await prisma.member.findUnique({ where: { id: created.id } }))?.trainingSessions,
+    12,
+  );
 });

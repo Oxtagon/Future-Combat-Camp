@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CountUp } from "@/components/unlumen-ui/count-up";
 import { cn } from "@/lib/utils";
-import { formatRupiahCompactRounded, formatRupiahSigned } from "@/lib/format";
+import { formatNumber, formatRupiahSigned } from "@/lib/format";
+import { formatDateLongId } from "@/lib/date";
+import { categoryLabel } from "@/lib/member";
 import { MoneyLineChart } from "./charts";
 import { Badge, DashboardCard, SegmentedPills, type BadgeTone } from "./ui";
 import { ChartLegendItem, Field, Notice, PageBottomSpace, PageHeader, SelectField, fieldClassName } from "./page-ui";
@@ -21,6 +23,18 @@ type DbTransaction = {
   paymentMethod: string;
   status: string;
   confirmedAt: string | null;
+  visit: {
+    id: string;
+    name: string;
+    groupCount: number | null;
+    category: "UMUM" | "PELAJAR";
+    class: { jenis: string };
+  } | null;
+  membership: {
+    memberName: string;
+    category: "UMUM" | "PELAJAR";
+    class: { jenis: string };
+  } | null;
 };
 type DbExpense = {
   id: string;
@@ -40,6 +54,9 @@ type ListItem = {
   amount: number;
   admin: string;
   proof: string | null;
+  confirmedAt: string | null;
+  visit: DbTransaction["visit"];
+  membership: DbTransaction["membership"];
 };
 
 type FinanceNotice = { tone: "success" | "error"; text: string } | null;
@@ -57,6 +74,17 @@ function monthKey(d: Date | string | null) {
 
 function SignedRupiah({ value }: { value: number }) {
   return <span className="tabular-nums">{formatRupiahSigned(value)}</span>;
+}
+
+function detailedRupiah(value: number) {
+  return `Rp. ${formatNumber(Math.abs(Math.round(value)))}`;
+}
+
+function formatTimeId(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
 }
 
 export function FccFinancePage() {
@@ -109,6 +137,9 @@ export function FccFinancePage() {
                 amount: t.amount,
                 admin: "—",
                 proof: null,
+                confirmedAt: t.confirmedAt,
+                visit: t.visit,
+                membership: t.membership,
               }),
             ),
           ...exps.map(
@@ -120,6 +151,9 @@ export function FccFinancePage() {
               amount: -e.amount,
               admin: e.admin?.name ?? "—",
               proof: e.proof,
+              confirmedAt: null,
+              visit: null,
+              membership: null,
             }),
           ),
         ];
@@ -280,7 +314,7 @@ export function FccFinancePage() {
             <div className="flex min-w-0 flex-col p-4 sm:p-5 lg:p-6">
               <p className="text-sm text-muted-foreground">Uang masuk</p>
               <p className="mt-2 text-lg font-semibold tracking-tight tabular-nums sm:text-xl md:text-2xl lg:text-3xl">
-                {formatRupiahCompactRounded(incomeTotal)}
+                {detailedRupiah(incomeTotal)}
               </p>
               <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-medium text-fcc-positive sm:mt-3 sm:text-xs">
                 <ArrowUpRight className="size-3.5 shrink-0" />
@@ -295,7 +329,7 @@ export function FccFinancePage() {
             <div className="flex min-w-0 flex-col border-l border-border/60 p-4 sm:p-5 lg:p-6">
               <p className="text-sm text-muted-foreground">Uang keluar</p>
               <p className="mt-2 text-lg font-semibold tracking-tight tabular-nums sm:text-xl md:text-2xl lg:text-3xl">
-                {formatRupiahCompactRounded(Math.abs(expenseTotal))}
+                {detailedRupiah(expenseTotal)}
               </p>
               <p className="mt-2 text-[10px] leading-tight text-muted-foreground sm:mt-3 sm:text-xs">Sewa, listrik, peralatan, pelatih, lainnya</p>
               <div className="mt-auto pt-4">
@@ -310,7 +344,7 @@ export function FccFinancePage() {
         <article className="grid min-w-0 gap-2 rounded-[1.75rem] bg-[#191c22] p-5 text-white shadow-fcc md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6 md:p-6 lg:grid-cols-1 lg:items-start lg:gap-0">
           <p className="text-sm text-white/70">Cashflow bersih</p>
           <p className="text-2xl font-medium tracking-tight tabular-nums md:col-start-2 md:row-start-1 md:row-span-2 md:self-center lg:col-start-1 lg:row-start-2 lg:row-span-1 lg:mt-2 lg:self-auto lg:text-3xl xl:text-4xl">
-            {formatRupiahCompactRounded(Math.abs(net))}
+            {detailedRupiah(net)}
           </p>
           <p className="text-xs text-white/60 md:col-start-1 md:row-start-2 lg:col-start-1 lg:row-start-3 lg:mt-3">Pemasukan terkonfirmasi dikurangi pengeluaran</p>
         </article>
@@ -506,22 +540,63 @@ export function FccFinancePage() {
                 <p className={cn("mt-3 text-2xl font-semibold tracking-tight", detail.amount >= 0 ? "text-fcc-positive" : "text-fcc-negative")}>
                   <SignedRupiah value={detail.amount} />
                 </p>
-                <p className="mt-1 text-sm">{detail.description}</p>
               </div>
               <dl className="divide-y divide-border/60 rounded-[1.5rem] border border-border/60 px-4 text-sm">
+                {detail.visit ?
+                  <>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Tipe kunjungan</dt>
+                      <dd className="text-right font-medium">
+                        {detail.visit.groupCount != null ? `Grup (${detail.visit.groupCount} orang)` : "Visit sendiri"}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">{detail.visit.groupCount != null ? "Nama Group" : "Nama"}</dt>
+                      <dd className="text-right font-medium">{detail.visit.name}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Kelas</dt>
+                      <dd className="text-right font-medium">{detail.visit.class.jenis}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Kategori</dt>
+                      <dd className="text-right font-medium">{categoryLabel(detail.visit.category)}</dd>
+                    </div>
+                  </>
+                : null}
+                {detail.membership ?
+                  <>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Nama Member</dt>
+                      <dd className="text-right font-medium">{detail.membership.memberName}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Kelas</dt>
+                      <dd className="text-right font-medium">{detail.membership.class.jenis}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-3">
+                      <dt className="text-muted-foreground">Kategori</dt>
+                      <dd className="text-right font-medium">{categoryLabel(detail.membership.category)}</dd>
+                    </div>
+                  </>
+                : null}
                 <div className="flex items-center justify-between gap-3 py-3">
                   <dt className="text-muted-foreground">Tanggal</dt>
-                  <dd className="text-right font-medium">{detail.date}</dd>
+                  <dd className="text-right font-medium">
+                    {detail.confirmedAt ? formatDateLongId(new Date(detail.confirmedAt)) : detail.date}
+                  </dd>
                 </div>
+                {detail.confirmedAt ?
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <dt className="text-muted-foreground">Waktu transaksi</dt>
+                    <dd className="text-right font-medium">{formatTimeId(detail.confirmedAt)}</dd>
+                  </div>
+                : null}
                 <div className="flex items-center justify-between gap-3 py-3">
                   <dt className="text-muted-foreground">Jenis</dt>
                   <dd>
                     <Badge tone={transactionTone[detail.type]}>{detail.type}</Badge>
                   </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="text-muted-foreground">Keterangan</dt>
-                  <dd className="text-right font-medium">{detail.description}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-3">
                   <dt className="text-muted-foreground">Nominal</dt>

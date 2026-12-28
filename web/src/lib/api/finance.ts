@@ -155,7 +155,7 @@ export async function listTransactions(filters: {
   if (from && to && from > to) {
     throw new ApiError(422, "Tanggal mulai tidak boleh setelah tanggal akhir.");
   }
-  return prisma.transaction.findMany({
+  const rows = await prisma.transaction.findMany({
     where: {
       ...(filters.type ? { type: filters.type } : {}),
       ...(filters.status ? { status: filters.status } : {}),
@@ -171,6 +171,86 @@ export async function listTransactions(filters: {
     orderBy: [{ confirmedAt: "desc" }, { id: "desc" }],
     take: 200,
   });
+  const visitIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.type === "VISIT" && row.referenceId !== "manual")
+        .map((row) => row.referenceId),
+    ),
+  ];
+  const visits =
+    visitIds.length > 0
+      ? await prisma.visit.findMany({
+          where: { id: { in: visitIds } },
+          select: {
+            id: true,
+            name: true,
+            groupCount: true,
+            category: true,
+            class: { select: { jenis: true } },
+          },
+        })
+      : [];
+  const visitById = new Map(visits.map((visit) => [visit.id, visit]));
+
+  const membershipIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.type === "MEMBERSHIP" && row.referenceId !== "manual")
+        .map((row) => row.referenceId),
+    ),
+  ];
+  const members =
+    membershipIds.length > 0
+      ? await prisma.member.findMany({
+          where: { id: { in: membershipIds } },
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            class: { select: { jenis: true } },
+          },
+        })
+      : [];
+  const renewals =
+    membershipIds.length > 0
+      ? await prisma.renewal.findMany({
+          where: { id: { in: membershipIds } },
+          select: {
+            id: true,
+            member: { select: { name: true, category: true } },
+            class: { select: { jenis: true } },
+          },
+        })
+      : [];
+  const membershipById = new Map<
+    string,
+    { memberName: string; category: "UMUM" | "PELAJAR"; class: { jenis: string } }
+  >();
+  for (const member of members) {
+    membershipById.set(member.id, {
+      memberName: member.name,
+      category: member.category,
+      class: member.class,
+    });
+  }
+  for (const renewal of renewals) {
+    membershipById.set(renewal.id, {
+      memberName: renewal.member.name,
+      category: renewal.member.category,
+      class: renewal.class,
+    });
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    visit:
+      row.type === "VISIT" ? (visitById.get(row.referenceId) ?? null) : null,
+    membership:
+      row.type === "MEMBERSHIP"
+        ? (membershipById.get(row.referenceId) ?? null)
+        : null,
+  }));
 }
 
 export function parseTransactionFilters(url: URL) {

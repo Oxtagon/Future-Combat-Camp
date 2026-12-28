@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { Camera, CameraOff, LoaderCircle, X } from "lucide-react";
 import {
@@ -24,17 +24,23 @@ export function CameraQrScanner({
   onDetected: (value: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoReady, setVideoReady] = useState(false);
   const onDetectedRef = useRef(onDetected);
   const [status, setStatus] = useState<ScannerStatus>("starting");
+  const setVideoRef = useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node;
+    setVideoReady(node !== null);
+  }, []);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
   }, [onDetected]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !videoReady) return;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
 
-    const video = videoRef.current;
     let cancelled = false;
     let handled = false;
     let stream: MediaStream | null = null;
@@ -54,19 +60,18 @@ export function CameraQrScanner({
       if (cancelled || handled) return;
 
       if (
-        video &&
-        video.readyState >= 2 &&
-        video.videoWidth > 0 &&
-        video.videoHeight > 0 &&
+        videoEl.readyState >= 2 &&
+        videoEl.videoWidth > 0 &&
+        videoEl.videoHeight > 0 &&
         context
       ) {
         const scale = Math.min(
           1,
-          640 / Math.max(video.videoWidth, video.videoHeight),
+          640 / Math.max(videoEl.videoWidth, videoEl.videoHeight),
         );
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.width = Math.round(videoEl.videoWidth * scale);
+        canvas.height = Math.round(videoEl.videoHeight * scale);
+        context.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
 
         try {
@@ -89,7 +94,7 @@ export function CameraQrScanner({
       timer = window.setTimeout(scanFrame, 250);
     };
 
-    async function start() {
+    const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setStatus("unavailable");
         return;
@@ -106,15 +111,16 @@ export function CameraQrScanner({
           return;
         }
 
-        if (!video) return;
-        video.srcObject = stream;
-        await video.play();
+        videoEl.srcObject = stream;
+        await videoEl.play();
         if (cancelled) return;
 
         setStatus("scanning");
         scanFrame();
       } catch (error) {
         if (cancelled) return;
+        stopStream();
+        videoEl.srcObject = null;
         const name = error instanceof DOMException ? error.name : "";
         setStatus(
           name === "NotAllowedError" || name === "SecurityError"
@@ -122,7 +128,7 @@ export function CameraQrScanner({
             : "unavailable",
         );
       }
-    }
+    };
 
     void start();
 
@@ -131,9 +137,9 @@ export function CameraQrScanner({
       window.clearTimeout(resetTimer);
       if (timer) window.clearTimeout(timer);
       stopStream();
-      if (video) video.srcObject = null;
+      videoEl.srcObject = null;
     };
-  }, [open, onOpenChange]);
+  }, [open, videoReady, onOpenChange]);
 
   const statusMessage = {
     starting: "Menyiapkan kamera...",
@@ -178,7 +184,7 @@ export function CameraQrScanner({
 
         <div className="relative mt-5 overflow-hidden rounded-[1.5rem] bg-black">
           <video
-            ref={videoRef}
+            ref={setVideoRef}
             muted
             playsInline
             className="aspect-square w-full object-cover"
@@ -208,11 +214,7 @@ export function CameraQrScanner({
           <p className="mt-4 rounded-2xl bg-fcc-ending/10 px-4 py-3 text-sm text-fcc-ending">
             {statusMessage}
           </p>
-        ) : (
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Kamera hanya dipakai untuk membaca QR dan tidak merekam.
-          </p>
-        )}
+        ) : null}
       </SheetContent>
     </Sheet>
   );
