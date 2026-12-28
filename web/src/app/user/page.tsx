@@ -10,9 +10,11 @@ import {
   Flame,
   QrCode,
   ShieldCheck,
+  Swords,
   Users,
   X,
 } from "lucide-react";
+import { CalloutSheet } from "@/components/fcc/user/callout-sheet";
 import { QrSheet } from "@/components/fcc/user/qr-sheet";
 import { UserHomeSkeleton } from "@/components/fcc/user/user-home-skeleton";
 import { UserPageShell, UserToast } from "@/components/fcc/user/user-shell";
@@ -46,6 +48,8 @@ import {
   type AttendanceQrResponse,
   type AttendanceQrView,
   type MemberAttendanceRecord,
+  type MemberCallout,
+  type MemberCalloutsResponse,
   type MemberNotification,
   type MemberProfile,
   type MemberScheduleResponse,
@@ -57,6 +61,7 @@ type HomeData = {
   schedule: MemberScheduleResponse;
   sessions: MemberSessionOption[];
   notifications: MemberNotification[];
+  callouts: MemberCalloutsResponse;
 };
 
 function startOfLocalWeek(date: Date) {
@@ -79,6 +84,7 @@ export default function UserHomePage() {
   const [qrOpen, setQrOpen] = useState(false);
   const [qrLoading, setQrLoading] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [calloutOpen, setCalloutOpen] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const calendarScrollRef = useRef<HTMLDivElement>(null);
@@ -92,8 +98,15 @@ export default function UserHomePage() {
       apiGet<MemberSessionOption[]>("/api/member/sessions"),
       apiGet<MemberNotification[]>("/api/member/notifications"),
       apiGet<MemberAttendanceRecord[]>("/api/member/attendance"),
+      apiGet<MemberCalloutsResponse>("/api/member/callouts").catch(
+        (): MemberCalloutsResponse => ({
+          callouts: [],
+          opponents: [],
+          coaches: [],
+        }),
+      ),
     ])
-      .then(([profile, schedule, sessions, notifications, attendance]) => {
+      .then(([profile, schedule, sessions, notifications, attendance, callouts]) => {
         if (cancelled) return;
         const loadedAt = new Date();
         const activeQrBySession: Record<string, AttendanceQrView> = {};
@@ -113,7 +126,7 @@ export default function UserHomePage() {
             };
           }
         }
-        setData({ profile, schedule, sessions, notifications });
+        setData({ profile, schedule, sessions, notifications, callouts });
         setNow(loadedAt);
         setSelectedDate(loadedAt);
         setSelectedSessionId(null);
@@ -274,7 +287,12 @@ export default function UserHomePage() {
     );
   }
 
-  const { profile, schedule, sessions, notifications } = data;
+  const { profile, schedule, sessions, notifications, callouts } = data;
+  const incomingCalloutCount = callouts.callouts.filter(
+    (callout) =>
+      callout.opponent?.id === profile.id &&
+      callout.status === "PENDING_CONFIRMATION",
+  ).length;
   const activeMembership = getActiveMembership(profile, now);
   const statusView = memberStatusView(profile, activeMembership);
   const remainingDays = activeMembership
@@ -582,6 +600,27 @@ export default function UserHomePage() {
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setCalloutOpen(true)}
+          className="mt-3 flex w-full items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5 text-left transition-colors hover:bg-[#e4ecff]"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
+            <Swords className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-extrabold leading-5">Callout &amp; Sparing</p>
+            <p className="text-[10px] leading-4 text-[#687591]">
+              {incomingCalloutCount > 0
+                ? `${incomingCalloutCount} menunggu konfirmasi kamu`
+                : "Tantang atau ajak sparing member dan coach"}
+            </p>
+          </div>
+          <span className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)]">
+            Buka
+          </span>
+        </button>
+
         <Link
           href="/user/private-training"
           className="mt-3 flex items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5 transition-colors hover:bg-[#e4ecff]"
@@ -615,6 +654,25 @@ export default function UserHomePage() {
           </a>
         </div>
       </section>
+
+      <CalloutSheet
+        open={calloutOpen}
+        onOpenChange={setCalloutOpen}
+        currentMemberId={profile.id}
+        callouts={callouts.callouts}
+        opponents={callouts.opponents}
+        coaches={callouts.coaches}
+        onCalloutsChange={(next: MemberCallout[]) =>
+          setData((current) =>
+            current
+              ? {
+                  ...current,
+                  callouts: { ...current.callouts, callouts: next },
+                }
+              : current,
+          )
+        }
+      />
 
       <QrSheet
         open={qrOpen}

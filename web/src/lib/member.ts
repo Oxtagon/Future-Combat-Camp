@@ -200,6 +200,64 @@ export type MemberLeaveRequestMutation = {
   idempotent: boolean;
 };
 
+export type CalloutKind = "TANTANGAN" | "SPARING";
+export type CalloutTargetKind = "MEMBER" | "COACH";
+export type CalloutStatus =
+  | "PENDING_CONFIRMATION"
+  | "PENDING_ADMIN"
+  | "APPROVED"
+  | "REJECTED";
+
+export type CalloutMemberSummary = {
+  id: string;
+  name: string;
+  class: { jenis: string };
+};
+
+export type MemberCallout = {
+  id: string;
+  type: CalloutKind;
+  targetType: CalloutTargetKind;
+  status: CalloutStatus;
+  opponentResponse: "ACCEPTED" | "DECLINED" | null;
+  opponentRespondedAt: string | null;
+  opponentReason: string | null;
+  rejectionReason: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  challenger: CalloutMemberSummary;
+  opponent: CalloutMemberSummary | null;
+  coach: { id: string; name: string } | null;
+  admin: { id: string; name: string } | null;
+};
+
+export type MemberCalloutsResponse = {
+  callouts: MemberCallout[];
+  opponents: CalloutMemberSummary[];
+  coaches: { id: string; name: string }[];
+};
+
+export type MemberCalloutMutation = {
+  callout: MemberCallout;
+  idempotent: boolean;
+};
+
+export function calloutKindLabel(kind: CalloutKind): string {
+  return kind === "SPARING" ? "Sparing" : "Tantangan";
+}
+
+export function calloutStatusView(status: CalloutStatus): {
+  label: string;
+  tone: "pending" | "approved" | "rejected";
+} {
+  if (status === "APPROVED") return { label: "Disetujui", tone: "approved" };
+  if (status === "REJECTED") return { label: "Ditolak", tone: "rejected" };
+  if (status === "PENDING_ADMIN") {
+    return { label: "Menunggu verifikasi admin", tone: "pending" };
+  }
+  return { label: "Menunggu konfirmasi lawan", tone: "pending" };
+}
+
 export type AttendanceQrResponse = {
   attendanceId: string;
   status: "PENDING";

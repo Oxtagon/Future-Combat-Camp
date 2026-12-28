@@ -19,7 +19,15 @@ async function seed() {
     });
   }
 
-  console.log("Seed selesai: kelas Boxing dan Muay Thai.");
+  for (const name of ["Coach Boxing", "Coach Muay Thai"]) {
+    await prisma.coach.upsert({
+      where: { name },
+      update: { active: true },
+      create: { name, active: true },
+    });
+  }
+
+  console.log("Seed selesai: kelas Boxing, Muay Thai, dan coach.");
 }
 
 seed()

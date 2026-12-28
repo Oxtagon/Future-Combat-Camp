@@ -210,6 +210,7 @@ export async function getAdminDashboard(now = new Date()) {
   const pendingRenewals = await prisma.renewal.count({ where: { status: "PENDING" } });
   const pendingPrivate = await prisma.privateTraining.count({ where: { status: "PENDING" } });
   const pendingLeaves = await prisma.leaveRequest.count({ where: { status: "PENDING" } });
+  const pendingCallouts = await prisma.callout.count({ where: { status: "PENDING_ADMIN" } });
 
   const transactions = await prisma.transaction.findMany({
     where: { status: "PAID", confirmedAt: { gte: monthStart, lt: monthEnd } },
@@ -307,6 +308,7 @@ export async function getAdminDashboard(now = new Date()) {
       { id: "renewal", label: "Perpanjangan membership", count: pendingRenewals, tone: "blue" as const },
       { id: "private-training", label: "Private Training", count: pendingPrivate, tone: "orange" as const },
       { id: "leave-request", label: "Izin latihan", count: pendingLeaves, tone: "orange" as const },
+      { id: "callout", label: "Callout & sparing", count: pendingCallouts, tone: "purple" as const },
     ],
     incomeSources: [
       { id: "membership-general", label: "Membership Umum", amount: membershipUmum, tone: "membership-general" as const },

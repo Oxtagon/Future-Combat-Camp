@@ -64,11 +64,26 @@ type PendingLeaveRequest = {
   };
 };
 
+type PendingCallout = {
+  id: string;
+  type: "TANTANGAN" | "SPARING";
+  targetType: "MEMBER" | "COACH";
+  status: string;
+  opponentResponse: "ACCEPTED" | "DECLINED" | null;
+  opponentRespondedAt: string | null;
+  opponentReason: string | null;
+  createdAt: string;
+  challenger: { id: string; name: string; class: { jenis: string } };
+  opponent: { id: string; name: string; class: { jenis: string } } | null;
+  coach: { id: string; name: string } | null;
+};
+
 type Selected =
   | { kind: "registration"; item: PendingRegistration }
   | { kind: "renewal"; item: PendingRenewal }
   | { kind: "private-training"; item: PendingPrivateTraining }
-  | { kind: "leave-request"; item: PendingLeaveRequest };
+  | { kind: "leave-request"; item: PendingLeaveRequest }
+  | { kind: "callout"; item: PendingCallout };
 
 type NoticeState = { tone: "success" | "error"; text: string } | null;
 
@@ -77,6 +92,12 @@ const KIND_TITLE: Record<Selected["kind"], string> = {
   renewal: "Perpanjangan membership",
   "private-training": "Private Training",
   "leave-request": "Izin latihan",
+  callout: "Callout",
+};
+
+const CALLOUT_TYPE_LABEL: Record<PendingCallout["type"], string> = {
+  TANTANGAN: "Tantangan",
+  SPARING: "Sparing",
 };
 
 const CATEGORY_LABEL: Record<PendingRegistration["category"], string> = {
@@ -105,9 +126,9 @@ function dateLabel(value: string) {
 }
 
 function nameOf(selected: Selected) {
-  return selected.kind === "registration"
-    ? selected.item.name
-    : selected.item.member.name;
+  if (selected.kind === "registration") return selected.item.name;
+  if (selected.kind === "callout") return selected.item.challenger.name;
+  return selected.item.member.name;
 }
 
 export function VerificationQueueSection() {
@@ -115,6 +136,7 @@ export function VerificationQueueSection() {
   const [renewals, setRenewals] = useState<PendingRenewal[]>([]);
   const [trainings, setTrainings] = useState<PendingPrivateTraining[]>([]);
   const [leaves, setLeaves] = useState<PendingLeaveRequest[]>([]);
+  const [callouts, setCallouts] = useState<PendingCallout[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
@@ -132,13 +154,15 @@ export function VerificationQueueSection() {
       apiGet<PendingRenewal[]>(`/api/admin/renewals`),
       apiGet<PendingPrivateTraining[]>(`/api/admin/private-trainings`),
       apiGet<PendingLeaveRequest[]>(`/api/admin/leave-requests`),
+      apiGet<PendingCallout[]>(`/api/admin/callouts`),
     ])
-      .then(([members, renewalRows, trainingRows, leaveRows]) => {
+      .then(([members, renewalRows, trainingRows, leaveRows, calloutRows]) => {
         if (!active) return;
         setRegistrations(members);
         setRenewals(renewalRows.filter((row) => row.status === "PENDING"));
         setTrainings(trainingRows.filter((row) => row.status === "PENDING"));
         setLeaves(leaveRows.filter((row) => row.status === "PENDING"));
+        setCallouts(calloutRows.filter((row) => row.status === "PENDING_ADMIN"));
         setError(null);
       })
       .catch((err: unknown) => {
@@ -198,7 +222,9 @@ export function VerificationQueueSection() {
           ? `/api/admin/renewals/${selected.item.id}`
           : selected.kind === "private-training"
             ? `/api/admin/private-trainings/${selected.item.id}`
-            : `/api/admin/leave-requests/${selected.item.id}`;
+            : selected.kind === "leave-request"
+              ? `/api/admin/leave-requests/${selected.item.id}`
+              : `/api/admin/callouts/${selected.item.id}`;
 
     setBusy(true);
     setFormNotice(null);
@@ -223,7 +249,11 @@ export function VerificationQueueSection() {
   }
 
   const total =
-    registrations.length + renewals.length + trainings.length + leaves.length;
+    registrations.length +
+    renewals.length +
+    trainings.length +
+    leaves.length +
+    callouts.length;
   const needsPayment = selected?.kind === "registration";
   const renewalTotal =
     selected?.kind === "renewal"
@@ -237,8 +267,8 @@ export function VerificationQueueSection() {
           <div>
             <h3 className="text-xl font-medium">Antrean verifikasi</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pendaftaran, perpanjangan, Private Training, dan izin latihan yang
-              menunggu keputusan Admin.
+              Pendaftaran, perpanjangan, Private Training, izin latihan, dan
+              callout yang menunggu keputusan Admin.
             </p>
           </div>
           <Button
@@ -273,7 +303,7 @@ export function VerificationQueueSection() {
           <div className="mt-5">
             <EmptyState
               title="Tidak ada antrean"
-              description="Semua pendaftaran, perpanjangan, Private Training, dan izin latihan sudah diputuskan."
+              description="Semua pendaftaran, perpanjangan, Private Training, izin latihan, dan callout sudah diputuskan."
             />
           </div>
         ) : (
@@ -328,6 +358,22 @@ export function VerificationQueueSection() {
                   onOpen={() => openItem({ kind: "leave-request", item })}
                 />
               ))}
+            </QueueGroup>
+
+            <QueueGroup title="Callout & sparing" count={callouts.length}>
+              {callouts.map((item) => {
+                const targetName = item.coach?.name ?? item.opponent?.name ?? "—";
+                return (
+                  <QueueRow
+                    key={item.id}
+                    initials={initials(item.challenger.name)}
+                    name={`${item.challenger.name} → ${targetName}`}
+                    meta={`${CALLOUT_TYPE_LABEL[item.type]} · ${item.targetType === "COACH" ? "Coach" : "Member"}`}
+                    date={dateLabel(item.createdAt)}
+                    onOpen={() => openItem({ kind: "callout", item })}
+                  />
+                );
+              })}
             </QueueGroup>
           </div>
         )}
@@ -392,6 +438,46 @@ export function VerificationQueueSection() {
                     <DetailRow label="Alasan izin" value={selected.item.reason} />
                     <DetailRow label="Diajukan" value={dateLabel(selected.item.submittedAt)} />
                   </>
+                ) : selected.kind === "callout" ? (
+                  <>
+                    <DetailRow
+                      label="Penantang"
+                      value={`${selected.item.challenger.name} · ${selected.item.challenger.class.jenis}`}
+                    />
+                    <DetailRow
+                      label="Lawan"
+                      value={
+                        selected.item.coach
+                          ? `${selected.item.coach.name} · Coach`
+                          : selected.item.opponent
+                            ? `${selected.item.opponent.name} · ${selected.item.opponent.class.jenis}`
+                            : "—"
+                      }
+                    />
+                    <DetailRow
+                      label="Jenis"
+                      value={`${CALLOUT_TYPE_LABEL[selected.item.type]} · ${selected.item.targetType === "COACH" ? "Coach" : "Member"}`}
+                    />
+                    <DetailRow
+                      label="Respons lawan"
+                      value={
+                        selected.item.targetType === "COACH"
+                          ? "Langsung ke admin"
+                          : selected.item.opponentResponse === "ACCEPTED"
+                            ? `Setuju · ${selected.item.opponentRespondedAt ? dateLabel(selected.item.opponentRespondedAt) : "—"}`
+                            : selected.item.opponentResponse === "DECLINED"
+                              ? `Tidak setuju · ${selected.item.opponentRespondedAt ? dateLabel(selected.item.opponentRespondedAt) : "—"}`
+                              : "Belum direspons"
+                      }
+                    />
+                    {selected.item.opponentReason ? (
+                      <DetailRow
+                        label="Alasan lawan"
+                        value={selected.item.opponentReason}
+                      />
+                    ) : null}
+                    <DetailRow label="Diajukan" value={dateLabel(selected.item.createdAt)} />
+                  </>
                 ) : (
                   <>
                     <DetailRow label="Member" value={selected.item.member.name} />
@@ -421,6 +507,13 @@ export function VerificationQueueSection() {
                   <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
                     Izin disetujui hanya menandai sesi di kalender member. Tidak
                     mengubah absensi, kuota, atau membership.
+                  </p>
+                ) : null}
+                {selected.kind === "callout" ? (
+                  <p className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
+                    Callout member masuk antrean admin setelah lawan menjawab
+                    setuju atau tidak; callout ke coach langsung masuk antrean.
+                    Keputusan dikirim sebagai notifikasi ke member terkait.
                   </p>
                 ) : null}
                 {needsPayment ? (

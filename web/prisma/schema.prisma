@@ -81,6 +81,28 @@ enum AuditActorType {
   SYSTEM
 }
 
+enum CalloutType {
+  TANTANGAN
+  SPARING
+}
+
+enum CalloutTargetType {
+  MEMBER
+  COACH
+}
+
+enum CalloutStatus {
+  PENDING_CONFIRMATION
+  PENDING_ADMIN
+  APPROVED
+  REJECTED
+}
+
+enum CalloutResponse {
+  ACCEPTED
+  DECLINED
+}
+
 model Member {
   id              String          @id @default(cuid())
   name            String
@@ -101,6 +123,8 @@ model Member {
   leaveRequests   LeaveRequest[]
   notifications   Notification[]
   attendances     Attendance[]
+  calloutsChallenged Callout[]     @relation("CalloutChallenger")
+  calloutsOpponent   Callout[]     @relation("CalloutOpponent")
 
   @@index([classId])
 }
@@ -129,6 +153,7 @@ model User {
   leaveRequests    LeaveRequest[]   @relation("LeaveRequestAdmin")
   scheduleChanges  ScheduleChange[] @relation("ScheduleChangeAdmin")
   expenses         Expense[]        @relation("ExpenseAdmin")
+  calloutsVerified Callout[]        @relation("CalloutAdmin")
 }
 
 model AuthSession {
@@ -376,6 +401,41 @@ model Expense {
   admin       User      @relation("ExpenseAdmin", fields: [adminId], references: [id], onDelete: Restrict)
 
   @@index([date])
+}
+
+model Coach {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  callouts  Callout[]
+}
+
+model Callout {
+  id                  String            @id @default(cuid())
+  type                CalloutType
+  targetType          CalloutTargetType
+  status              CalloutStatus     @default(PENDING_CONFIRMATION)
+  challengerId        String
+  challenger          Member            @relation("CalloutChallenger", fields: [challengerId], references: [id], onDelete: Restrict)
+  opponentId          String?
+  opponent            Member?           @relation("CalloutOpponent", fields: [opponentId], references: [id], onDelete: Restrict)
+  coachId             String?
+  coach               Coach?            @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  opponentResponse    CalloutResponse?
+  opponentRespondedAt DateTime?
+  opponentReason      String?
+  adminId             String?
+  admin               User?             @relation("CalloutAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  rejectionReason     String?
+  decidedAt           DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([challengerId, createdAt])
+  @@index([opponentId, status])
+  @@index([status])
+  @@index([coachId])
 }
 
 model AuditLog {
