@@ -28,7 +28,17 @@ import { KPIValue } from '@/components/dashboardblocks/kpi'
 import { formatNumber, formatPercent } from '@/lib/dashboardblocks/format'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Text,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type XAxisTickContentProps,
+} from 'recharts'
 
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -50,11 +60,71 @@ interface Distribution1Props extends BlockStateProps {
   /** Period labels for the stacked category chart. */
   labels?: string[]
   limit?: { label: string; value: number }
+  /** Called with the category index when a bar or x-axis label is selected. */
+  onPointClick?: (index: number) => void
+  selectedPointIndex?: number
   /** Optional category series. When provided, the chart renders stacked bars per period. */
   series?: DistributionSeries[]
   title: string
   /** @default 'requests' */
   unit?: string
+}
+
+function DistributionClickableTick({
+  index = 0,
+  payload,
+  selected,
+  onSelect,
+  x,
+  y,
+  textAnchor,
+  verticalAnchor,
+  angle,
+  className,
+}: XAxisTickContentProps & {
+  selected?: boolean
+  onSelect: (index: number) => void
+}) {
+  const label = String(payload.value)
+  const compactLabel = label.trim().split(/\s+/).pop() ?? label
+  const select = () => onSelect(index)
+  const numX = Number(x)
+  const numY = Number(y)
+  const textProps = {
+    x,
+    y,
+    textAnchor,
+    verticalAnchor,
+    angle,
+    ...chartAxisProps.tick,
+    fill: selected ? 'var(--color-foreground)' : 'var(--color-muted-foreground)',
+    fontWeight: selected ? 600 : 400,
+  }
+  return (
+    <g
+      role='button'
+      tabIndex={0}
+      aria-label={`Lihat absensi ${label}`}
+      className='cursor-pointer outline-none focus-visible:opacity-70'
+      onClick={select}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          select()
+        }
+      }}
+    >
+      {Number.isFinite(numX) && Number.isFinite(numY) ? (
+        <rect x={numX - 16} y={numY - 4} width={32} height={24} fill='transparent' />
+      ) : null}
+      <Text {...textProps} className={`${className ?? ''} hidden sm:block`}>
+        {label}
+      </Text>
+      <Text {...textProps} className={`${className ?? ''} sm:hidden`}>
+        {compactLabel}
+      </Text>
+    </g>
+  )
 }
 
 const EDGES = [0, 25, 50, 75, 100, 150, 200, 300, 400, 600, 800, 1_200, 1_600, 2_400]
@@ -85,6 +155,8 @@ const Distribution1 = (props: Distribution1Props) => {
     formatter = (value) => formatNumber(value, { maximumFractionDigits: 0 }),
     labels = [],
     limit,
+    onPointClick,
+    selectedPointIndex,
     series = [],
     errorMessage,
     status,
@@ -237,7 +309,15 @@ const Distribution1 = (props: Distribution1Props) => {
               </ul>
             )}
             {seriesMode ? (
-              <div role='img' aria-label={`Grafik ${title}`} className='h-64 w-full'>
+              <div
+                role='img'
+                aria-label={
+                  onPointClick
+                    ? `Grafik ${title}. Pilih tanggal untuk melihat absensi hari itu.`
+                    : `Grafik ${title}`
+                }
+                className='h-64 w-full'
+              >
                 <ResponsiveContainer width='100%' height='100%'>
                   <BarChart
                     accessibilityLayer={false}
@@ -249,8 +329,19 @@ const Distribution1 = (props: Distribution1Props) => {
                     <XAxis
                       {...chartAxisProps}
                       dataKey='label'
-                      interval='preserveStartEnd'
+                      interval={onPointClick ? 0 : 'preserveStartEnd'}
                       tickMargin={8}
+                      tick={
+                        onPointClick
+                          ? (tickProps) => (
+                              <DistributionClickableTick
+                                {...tickProps}
+                                selected={tickProps.index === selectedPointIndex}
+                                onSelect={onPointClick}
+                              />
+                            )
+                          : chartAxisProps.tick
+                      }
                     />
                     <YAxis
                       {...chartAxisProps}
@@ -301,6 +392,12 @@ const Distribution1 = (props: Distribution1Props) => {
                         fill={item.color}
                         name={item.label}
                         radius={[4, 4, 0, 0]}
+                        className={onPointClick ? 'cursor-pointer' : undefined}
+                        onClick={
+                          onPointClick
+                            ? (_data, index) => onPointClick(index)
+                            : undefined
+                        }
                       />
                     ))}
                   </BarChart>

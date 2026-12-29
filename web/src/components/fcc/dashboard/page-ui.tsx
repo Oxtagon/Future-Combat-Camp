@@ -23,7 +23,7 @@ export function PageHeader({
   action,
 }: {
   title: string;
-  subtitle: ReactNode;
+  subtitle?: ReactNode;
   action?: ReactNode;
 }) {
   return (
@@ -32,7 +32,9 @@ export function PageHeader({
         <h2 className="text-3xl font-medium tracking-tight md:text-4xl">
           {title}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
+        {subtitle ? (
+          <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

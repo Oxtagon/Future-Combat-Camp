@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Distribution1 } from "@/components/dashboardblocks/distribution/distribution-01";
 import { CountUp } from "@/components/unlumen-ui/count-up";
-import { DashboardCard, EmptyState, ErrorState, SegmentedPills } from "./ui";
+import { Badge, DashboardCard, EmptyState, ErrorState, SegmentedPills } from "./ui";
 import { ExportButton, PageBottomSpace, PageHeader } from "./page-ui";
 import {
   FccScheduleHandler,
@@ -12,27 +12,45 @@ import {
   type AdminScheduleSession,
 } from "./schedule-handler";
 import { apiGet } from "@/lib/dashboard-client";
+import {
+  buildClassesAttendanceDay,
+  type ClassesAttendanceMemberRecord,
+  type ClassesAttendanceTone,
+  type ClassesAttendanceVisitRecord,
+} from "@/lib/classes-attendance";
 
 type DbClass = { id: string; jenis: string; status: string; _count: { members: number; sessions: number } };
 type DbAttendanceApi = {
   id: string;
   status: string;
-  session: { date: string; class: { id: string; jenis: string } };
+  member: { name: string };
+  session: {
+    date: string;
+    startTime: string;
+    class: { id: string; jenis: string };
+  };
 };
 type DbVisitApi = {
   id: string;
   status: string;
   createdAt: string;
+  name: string;
+  groupCount: number | null;
   classId: string;
   class: { id: string; jenis: string };
 };
-type AttendanceRecord = { status: string; date: Date; jenis: string };
-type VisitRecord = { status: string; createdAt: Date };
 type PeriodPoint = { label: string; boxing: number; muayThai: number; visit: number };
 
 const COLOR_BOXING = "#dc2626";
 const COLOR_MUAY_THAI = "#2563eb";
 const COLOR_VISIT = "#eab308";
+
+const attendanceBadgeClass: Record<ClassesAttendanceTone, string> = {
+  boxing: "border-transparent bg-red-500/10 text-red-700",
+  "muay-thai": "border-transparent bg-blue-500/10 text-blue-700",
+  visit: "border-transparent bg-amber-400/20 text-amber-700",
+  neutral: "border-transparent bg-foreground/5 text-muted-foreground",
+};
 
 function classKey(jenis: string): "boxing" | "muay-thai" | null {
   const j = jenis.toLowerCase();
@@ -59,8 +77,9 @@ export function FccClassesPage() {
   const [sessions, setSessions] = useState<AdminScheduleSession[]>([]);
   const [scheduleChanges, setScheduleChanges] = useState<AdminScheduleChange[]>([]);
   const [range, setRange] = useState<"day" | "weekly" | "all">("weekly");
-  const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
-  const [visits, setVisits] = useState<VisitRecord[]>([]);
+  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
+  const [attendances, setAttendances] = useState<ClassesAttendanceMemberRecord[]>([]);
+  const [visits, setVisits] = useState<ClassesAttendanceVisitRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -82,15 +101,21 @@ export function FccClassesPage() {
           setScheduleChanges(nextScheduleChanges);
           setAttendances(
             attendanceRows.map((row) => ({
+              id: row.id,
               status: row.status,
               date: new Date(row.session.date),
               jenis: row.session.class.jenis,
+              startTime: row.session.startTime,
+              memberName: row.member.name,
             })),
           );
           setVisits(
             visitRows.map((row) => ({
+              id: row.id,
               status: row.status,
               createdAt: new Date(row.createdAt),
+              name: row.name,
+              groupCount: row.groupCount,
             })),
           );
           setLoading(false);
@@ -144,9 +169,11 @@ export function FccClassesPage() {
   }
 
   const daily: PeriodPoint[] = [];
+  const dailyDates: string[] = [];
   const monday = utcAddDays(today, -((today.getUTCDay() + 6) % 7));
   for (let i = 0; i < 7; i += 1) {
     const start = utcAddDays(monday, i);
+    dailyDates.push(iso(start));
     daily.push({ label: dayLabel(start), ...countPeriod(start, utcAddDays(start, 1)) });
   }
 
@@ -218,6 +245,18 @@ export function FccClassesPage() {
     );
   }
 
+  const attendanceDay = buildClassesAttendanceDay({
+    attendances,
+    visits,
+    sessions,
+    now,
+    dayIso: selectedDayIso,
+  });
+  const hasAttendanceRows = attendanceDay.slots.some((slot) => slot.items.length > 0);
+  const activeDayIso = selectedDayIso ?? iso(attendanceDay.day);
+  const selectedPointIndex =
+    range === "day" ? dailyDates.indexOf(activeDayIso) : undefined;
+
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
       <PageHeader
@@ -247,65 +286,134 @@ export function FccClassesPage() {
         </div>
       </DashboardCard>
 
-      {chartTotal > 0 ? (
-        <Distribution1
-          title={chartTitle}
-          description={`${rangeMeta.label} · ${chartTotal} absensi dari ${data.length} periode ${rangeMeta.period}`}
-          action={
-            <SegmentedPills
-              label="Periode absensi"
-              value={range}
-              onChange={setRange}
-              options={periodOptions}
-            />
-          }
-          labels={data.map((point) => point.label)}
-          series={[
-            {
-              key: "boxing",
-              label: "Boxing",
-              color: COLOR_BOXING,
-              values: data.map((point) => point.boxing),
-            },
-            {
-              key: "muayThai",
-              label: "Muay Thai",
-              color: COLOR_MUAY_THAI,
-              values: data.map((point) => point.muayThai),
-            },
-            {
-              key: "visit",
-              label: "Visit",
-              color: COLOR_VISIT,
-              values: data.map((point) => point.visit),
-            },
-          ]}
-          unit="absensi"
-        />
-      ) : (
-        <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <h3 className="text-xl font-medium">{chartTitle}</h3>
-              <p className="text-sm text-muted-foreground">
-                {rangeMeta.label} · {rangeMeta.period}
-              </p>
+      <div className="min-w-0 overflow-hidden rounded-[1.5rem] bg-card shadow-fcc sm:rounded-[1.75rem]">
+        {chartTotal > 0 ? (
+          <Distribution1
+            className="rounded-none border-0 shadow-none ring-0"
+            title={chartTitle}
+            description={`${rangeMeta.label} · ${chartTotal} absensi dari ${data.length} periode ${rangeMeta.period}${range === "day" ? " · Klik tanggal untuk melihat absensi" : ""}`}
+            action={
+              <SegmentedPills
+                label="Periode absensi"
+                value={range}
+                onChange={setRange}
+                options={periodOptions}
+              />
+            }
+            labels={data.map((point) => point.label)}
+            series={[
+              {
+                key: "boxing",
+                label: "Boxing",
+                color: COLOR_BOXING,
+                values: data.map((point) => point.boxing),
+              },
+              {
+                key: "muayThai",
+                label: "Muay Thai",
+                color: COLOR_MUAY_THAI,
+                values: data.map((point) => point.muayThai),
+              },
+              {
+                key: "visit",
+                label: "Visit",
+                color: COLOR_VISIT,
+                values: data.map((point) => point.visit),
+              },
+            ]}
+            unit="absensi"
+            onPointClick={
+              range === "day"
+                ? (index) => {
+                    const nextDay = dailyDates[index];
+                    if (nextDay) setSelectedDayIso(nextDay);
+                  }
+                : undefined
+            }
+            selectedPointIndex={selectedPointIndex}
+          />
+        ) : (
+          <div className="min-w-0 p-4 sm:p-5 md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-xl font-medium">{chartTitle}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {rangeMeta.label} · {rangeMeta.period}
+                </p>
+              </div>
+              <SegmentedPills
+                label="Periode absensi"
+                value={range}
+                onChange={setRange}
+                options={periodOptions}
+              />
             </div>
-            <SegmentedPills
-              label="Periode absensi"
-              value={range}
-              onChange={setRange}
-              options={periodOptions}
-            />
+            <div className="mt-4">
+              <EmptyState
+                title="Belum ada absensi"
+                description={`Data absensi ${rangeMeta.label.toLowerCase()} akan tampil di sini.`}
+              />
+            </div>
           </div>
-          <div className="mt-4">
-            <EmptyState
-              title="Belum ada absensi"
-              description={`Data absensi ${rangeMeta.label.toLowerCase()} akan tampil di sini.`}
-            />
-          </div>
-        </DashboardCard>
-      )}
+        )}
+
+        <div className="min-w-0 border-t border-border p-4 sm:p-5 md:p-6">
+          <header className="space-y-1">
+            <h3 className="text-lg font-semibold tracking-tight sm:text-xl">
+              Absensi {dayLabel(attendanceDay.day)}
+            </h3>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              {attendanceDay.totalPeople} orang
+            </p>
+          </header>
+          {hasAttendanceRows ? (
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {attendanceDay.slots.map((slot) => (
+                <article
+                  key={slot.key}
+                  className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
+                >
+                  <header className="flex items-center justify-between gap-3 px-4 py-3">
+                    <h4 className="text-sm font-semibold">{slot.title}</h4>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {slot.people} orang
+                    </span>
+                  </header>
+                  {slot.items.length > 0 ? (
+                    <ul className="border-t border-border">
+                      {slot.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 last:border-b-0"
+                        >
+                          <span className="min-w-0 break-words text-sm">{item.name}</span>
+                          <Badge
+                            tone="neutral"
+                            className={`shrink-0 rounded-full ${attendanceBadgeClass[item.tone]}`}
+                          >
+                            {item.badge}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                      Belum ada peserta
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4">
+              <EmptyState
+                title="Belum ada absensi"
+                description="Absensi member dan visit yang disetujui akan tampil di sini."
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       <FccScheduleHandler
         classes={classes}

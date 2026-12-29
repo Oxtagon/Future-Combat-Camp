@@ -149,7 +149,7 @@ export function FccVerificationPage() {
 
   return (
     <section className="flex min-h-full flex-col gap-4 p-4 pb-8 md:p-8">
-      <PageHeader title="Verifikasi" subtitle="Pindai QR atau masukkan kode token untuk memverifikasi absensi atau visit." />
+      <PageHeader title="Verifikasi" />
 
       <DashboardCard className="min-w-0 rounded-[var(--radius)] border-0 p-5 shadow-fcc md:p-6">
         <Field label="Kode QR / token">
@@ -178,7 +178,6 @@ export function FccVerificationPage() {
             </Button>
           </div>
         </Field>
-        <p className="mt-2 text-xs text-muted-foreground">Scan QR member/visitor dengan kamera, atau ketik kode token. QR berlaku 15 menit dan hanya bisa dipakai sekali.</p>
         {searchNotice ?
           <div className="mt-3">
             <Notice tone={searchNotice.tone}>{searchNotice.text}</Notice>
