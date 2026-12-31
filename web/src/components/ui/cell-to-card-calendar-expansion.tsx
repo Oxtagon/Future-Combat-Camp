@@ -13,7 +13,15 @@
 
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Flame, X } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "@/lib/utils";
 
 export type CalendarEventStatus =
@@ -23,7 +31,7 @@ export type CalendarEventStatus =
   | "absent"
   | "not-started";
 
-export type CalendarEventAccent = "boxing" | "muay-thai" | "mixed" | "holiday";
+export type CalendarEventAccent = "boxing" | "muay-thai" | "attended" | "mixed" | "holiday";
 
 export type CellToCardLegendTone = CalendarEventStatus;
 
@@ -60,6 +68,12 @@ export type CellToCardCalendarExpansionProps = {
   events: CellToCardCalendarEvent[];
   /** Makes dates without an event clickable and calls this with the day of month. */
   onEmptyDateClick?: (date: number) => void;
+  /** When set (and onEmptyDateClick is not), dates without an event open the detail card with this content. */
+  emptyDayDetail?: {
+    title: string;
+    description: string;
+    badge: string;
+  };
   eyebrow?: string;
   legend?: CellToCardLegendItem[];
   legendPosition?: "top" | "bottom";
@@ -100,6 +114,7 @@ export function CellToCardCalendarExpansion({
   dayAccents,
   events,
   onEmptyDateClick,
+  emptyDayDetail,
   eyebrow = "Jadwal latihan",
   legend = DEFAULT_LEGEND,
   legendPosition = "top",
@@ -117,6 +132,7 @@ export function CellToCardCalendarExpansion({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastRectRef = useRef<DOMRect | null>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const pendingOpenRef = useRef<DOMRect | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dialogId = useId();
 
@@ -192,9 +208,7 @@ export function CellToCardCalendarExpansion({
     const rect = cellEl.getBoundingClientRect();
     lastRectRef.current = rect;
     lastTriggerRef.current = cellEl;
-
-    setSelected(event);
-    setIsOpen(true);
+    pendingOpenRef.current = rect;
 
     card.classList.remove("is-active");
     card.style.transition = "none";
@@ -206,22 +220,52 @@ export function CellToCardCalendarExpansion({
     card.style.pointerEvents = "none";
     overlay.classList.add("is-active");
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        card.style.transition =
-          "top 600ms cubic-bezier(0.22, 1, 0.36, 1), left 600ms cubic-bezier(0.22, 1, 0.36, 1), width 600ms cubic-bezier(0.22, 1, 0.36, 1), height 600ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 600ms cubic-bezier(0.22, 1, 0.36, 1), background-color 400ms";
-        const finalWidth = Math.min(320, window.innerWidth - 32);
-        const finalHeight = Math.min(200, window.innerHeight - 48);
-        card.style.top = `${(window.innerHeight - finalHeight) / 2}px`;
-        card.style.left = `${(window.innerWidth - finalWidth) / 2}px`;
-        card.style.width = `${finalWidth}px`;
-        card.style.height = `${finalHeight}px`;
-        card.style.pointerEvents = "auto";
-        card.classList.add("is-active");
-        closeButtonRef.current?.focus({ preventScroll: true });
-      });
-    });
+    setSelected(event);
+    setIsOpen(true);
   };
+
+  useLayoutEffect(() => {
+    if (!isOpen || !selected) return;
+    const startRect = pendingOpenRef.current;
+    if (!startRect) return;
+    pendingOpenRef.current = null;
+
+    const card = cardRef.current;
+    if (!card) return;
+
+    const finalWidth = Math.min(420, window.innerWidth - 32);
+    const maxHeight = window.innerHeight - 48;
+
+    card.style.transition = "none";
+    card.style.top = `${startRect.top}px`;
+    card.style.left = `${startRect.left}px`;
+    card.style.width = `${startRect.width}px`;
+    card.style.height = `${startRect.height}px`;
+    card.style.pointerEvents = "none";
+
+    // Measure natural height at the final width so the card never clips its
+    // content; cap it to the viewport and let the body scroll instead.
+    card.style.width = `${finalWidth}px`;
+    card.style.height = "auto";
+    const naturalHeight = Math.ceil(card.scrollHeight);
+    const finalHeight = Math.min(Math.max(naturalHeight, 180), maxHeight);
+
+    card.style.width = `${startRect.width}px`;
+    card.style.height = `${startRect.height}px`;
+    void card.offsetWidth;
+
+    requestAnimationFrame(() => {
+      card.style.transition =
+        "top 600ms cubic-bezier(0.22, 1, 0.36, 1), left 600ms cubic-bezier(0.22, 1, 0.36, 1), width 600ms cubic-bezier(0.22, 1, 0.36, 1), height 600ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 600ms cubic-bezier(0.22, 1, 0.36, 1), background-color 400ms";
+      card.style.top = `${(window.innerHeight - finalHeight) / 2}px`;
+      card.style.left = `${(window.innerWidth - finalWidth) / 2}px`;
+      card.style.width = `${finalWidth}px`;
+      card.style.height = `${finalHeight}px`;
+      card.style.pointerEvents = "auto";
+      card.classList.add("is-active");
+      closeButtonRef.current?.focus({ preventScroll: true });
+    });
+  }, [isOpen, selected]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -362,6 +406,31 @@ export function CellToCardCalendarExpansion({
                   </button>
                 );
               }
+              if (emptyDayDetail) {
+                const emptyEvent: CellToCardCalendarEvent = {
+                  date: day,
+                  title: emptyDayDetail.title,
+                  description: emptyDayDetail.description,
+                  badge: emptyDayDetail.badge,
+                  status: "not-started",
+                  accent,
+                };
+                const dateLabel = formatDate(year, month, day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    className={cn(cellClass, "is-clickable")}
+                    onClick={(clickEvent) => openCard(clickEvent.currentTarget, emptyEvent)}
+                    aria-label={`${emptyEvent.title}, ${dateLabel}, ${emptyEvent.badge}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={isOpen && selected?.date === day}
+                    aria-controls={`${dialogId}-card`}
+                  >
+                    <span className="fcc-cal-day">{day}</span>
+                  </button>
+                );
+              }
               return (
                 <div key={day} className={cellClass}>
                   <span className="fcc-cal-day">{day}</span>
@@ -386,7 +455,6 @@ export function CellToCardCalendarExpansion({
                   <Flame className="size-4" strokeWidth={2.2} />
                 </span>
                 <span className="fcc-cal-day">{day}</span>
-                <span className={`fcc-cal-dot is-${event.status}`} aria-hidden="true" />
               </button>
             );
           })}
@@ -675,22 +743,9 @@ const CSS = `
   .fcc-cal-cell.is-present .fcc-cal-icon { color: #1e8450; }
   .fcc-cal-cell.is-absent .fcc-cal-icon { color: #c53b4a; }
   .fcc-cal-cell.is-not-started .fcc-cal-icon { color: #8490a8; }
-  .fcc-cal-dot {
-    position: absolute;
-    top: -1px;
-    right: -1px;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-  }
-  .fcc-cal-dot.is-present { background: #1e8450; }
-  .fcc-cal-dot.is-today { background: #2046e9; }
-  .fcc-cal-dot.is-upcoming { background: #2046e9; }
-  .fcc-cal-dot.is-absent { background: #c53b4a; }
-  .fcc-cal-dot.is-not-started { background: #8490a8; }
-
   .fcc-cal-legend-dot.is-accent-boxing { background: #dc2626; }
   .fcc-cal-legend-dot.is-accent-muay-thai { background: #2563eb; }
+  .fcc-cal-legend-dot.is-accent-attended { background: #16a34a; }
   .fcc-cal-legend-dot.is-accent-mixed { background: #7c3aed; }
   .fcc-cal-legend-dot.is-accent-holiday { background: #94a3b8; }
 
@@ -702,6 +757,10 @@ const CSS = `
     background: #eff6ff;
     border-color: #bfdbfe;
   }
+  .fcc-cal-cell.is-accent-attended {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
   .fcc-cal-cell.is-accent-mixed {
     background: #f5f3ff;
     border-color: #ddd6fe;
@@ -710,11 +769,10 @@ const CSS = `
   .fcc-cal-cell.is-accent-boxing .fcc-cal-day { color: #dc2626; }
   .fcc-cal-cell.is-accent-muay-thai .fcc-cal-icon,
   .fcc-cal-cell.is-accent-muay-thai .fcc-cal-day { color: #2563eb; }
+  .fcc-cal-cell.is-accent-attended .fcc-cal-icon,
+  .fcc-cal-cell.is-accent-attended .fcc-cal-day { color: #15803d; }
   .fcc-cal-cell.is-accent-mixed .fcc-cal-icon,
   .fcc-cal-cell.is-accent-mixed .fcc-cal-day { color: #7c3aed; }
-  .fcc-cal-cell.has-event.is-accent-boxing .fcc-cal-dot { background: #dc2626; }
-  .fcc-cal-cell.has-event.is-accent-muay-thai .fcc-cal-dot { background: #2563eb; }
-  .fcc-cal-cell.has-event.is-accent-mixed .fcc-cal-dot { background: #7c3aed; }
   .fcc-cal-cell.is-clickable.is-accent-boxing:hover {
     border-color: #fca5a5;
     box-shadow: 0 10px 20px rgba(220, 38, 38, 0.14);
@@ -723,12 +781,17 @@ const CSS = `
     border-color: #93c5fd;
     box-shadow: 0 10px 20px rgba(37, 99, 235, 0.14);
   }
+  .fcc-cal-cell.is-clickable.is-accent-attended:hover {
+    border-color: #86efac;
+    box-shadow: 0 10px 20px rgba(22, 163, 74, 0.14);
+  }
   .fcc-cal-cell.is-clickable.is-accent-mixed:hover {
     border-color: #c4b5fd;
     box-shadow: 0 10px 20px rgba(124, 58, 237, 0.14);
   }
   .fcc-cal-cell.is-clickable.is-accent-boxing:focus-visible { outline-color: #dc2626; }
   .fcc-cal-cell.is-clickable.is-accent-muay-thai:focus-visible { outline-color: #2563eb; }
+  .fcc-cal-cell.is-clickable.is-accent-attended:focus-visible { outline-color: #16a34a; }
   .fcc-cal-cell.is-clickable.is-accent-mixed:focus-visible { outline-color: #7c3aed; }
   .fcc-cal-cell.is-today.is-accent-boxing {
     border-color: #dc2626;
@@ -737,6 +800,10 @@ const CSS = `
   .fcc-cal-cell.is-today.is-accent-muay-thai {
     border-color: #2563eb;
     box-shadow: inset 0 0 0 1px #2563eb;
+  }
+  .fcc-cal-cell.is-today.is-accent-attended {
+    border-color: #16a34a;
+    box-shadow: inset 0 0 0 1px #16a34a;
   }
   .fcc-cal-cell.is-today.is-accent-mixed {
     border-color: #7c3aed;
@@ -749,7 +816,6 @@ const CSS = `
   }
   .fcc-cal-cell.is-accent-holiday .fcc-cal-icon,
   .fcc-cal-cell.is-accent-holiday .fcc-cal-day { color: #64748b; }
-  .fcc-cal-cell.has-event.is-accent-holiday .fcc-cal-dot { background: #94a3b8; }
   .fcc-cal-cell.is-clickable.is-accent-holiday:hover {
     border-color: #cbd5e1;
     box-shadow: 0 10px 20px rgba(100, 116, 139, 0.14);
@@ -796,66 +862,74 @@ const CSS = `
     opacity: 0;
     pointer-events: none;
   }
-  .fcc-cal-expanded.is-active { border-radius: 20px; }
+  .fcc-cal-expanded.is-active { border-radius: 24px; }
   .fcc-cal-expanded-inner {
     display: flex;
     flex-direction: column;
     width: 100%;
     height: 100%;
+    min-height: 0;
   }
   .fcc-cal-expanded-header {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 16px 16px 12px;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 20px 14px;
     border-bottom: 1px solid #eef2f9;
   }
   .fcc-cal-expanded-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     flex: 0 0 auto;
-    border-radius: 12px;
+    border-radius: 14px;
     background: #eef3ff;
     color: #2046e9;
   }
   .fcc-cal-expanded-title {
     overflow: hidden;
     color: #101633;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .fcc-cal-expanded-date {
-    margin-top: 2px;
-    color: #8490a8;
-    font-size: 10px;
+    margin-top: 3px;
+    color: #73809c;
+    font-size: 12px;
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.4;
   }
   .fcc-cal-close {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 44px;
+    height: 44px;
     flex: 0 0 auto;
+    margin: -4px -6px 0 0;
     border: 0;
     border-radius: 999px;
     background: #f1f4fb;
-    color: #66738e;
+    color: #4b5870;
     cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .fcc-cal-close svg {
+    width: 18px;
+    height: 18px;
   }
   .fcc-cal-close:hover {
     background: #e4eaf8;
     color: #101633;
-    transform: scale(1.05);
+  }
+  .fcc-cal-close:active {
+    transform: scale(0.95);
   }
   .fcc-cal-close:focus-visible,
   .fcc-cal-action:focus-visible {
@@ -863,29 +937,34 @@ const CSS = `
     outline-offset: 2px;
   }
   .fcc-cal-expanded-body {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    padding: 12px 16px 8px;
+    padding: 14px 20px 10px;
+    scrollbar-width: none;
+  }
+  .fcc-cal-expanded-body::-webkit-scrollbar {
+    display: none;
   }
   .fcc-cal-expanded-copy {
-    color: #6f7c95;
-    font-size: 12px;
-    line-height: 1.55;
+    color: #4b5870;
+    font-size: 13px;
+    line-height: 1.6;
   }
   .fcc-cal-expanded-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin-top: 10px;
+    gap: 8px;
+    margin-top: 12px;
   }
   .fcc-cal-badge {
     display: inline-flex;
     border-radius: 999px;
-    padding: 4px 8px;
-    font-size: 9px;
-    font-weight: 800;
-    line-height: 1;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
   }
   .fcc-cal-badge.is-present { background: #dcf8e7; color: #1e8450; }
   .fcc-cal-badge.is-today { background: #2046e9; color: #ffffff; }
@@ -899,6 +978,10 @@ const CSS = `
   .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-expanded-icon {
     background: #dbeafe;
     color: #2563eb;
+  }
+  .fcc-cal-expanded[data-accent="attended"] .fcc-cal-expanded-icon {
+    background: #dcfce7;
+    color: #15803d;
   }
   .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-expanded-icon {
     background: #ede9fe;
@@ -916,6 +999,10 @@ const CSS = `
     background: #dbeafe;
     color: #1d4ed8;
   }
+  .fcc-cal-expanded[data-accent="attended"] .fcc-cal-badge {
+    background: #dcfce7;
+    color: #166534;
+  }
   .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-badge {
     background: #ede9fe;
     color: #6d28d9;
@@ -925,29 +1012,33 @@ const CSS = `
     color: #475569;
   }
   .fcc-cal-week {
-    color: #8490a8;
-    font-size: 9px;
+    color: #73809c;
+    font-size: 11px;
     font-weight: 600;
   }
   .fcc-cal-expanded-actions {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    flex: 0 0 auto;
+    flex-direction: column;
     gap: 8px;
-    padding: 0 16px 14px;
+    padding: 4px 20px 20px;
   }
   .fcc-cal-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    min-height: 44px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: #2046e9;
-    padding: 9px 16px;
+    padding: 10px 16px;
     color: #ffffff;
     font: inherit;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
     cursor: pointer;
     box-shadow: 0 8px 18px rgba(32, 70, 233, 0.22);
     transition: background-color 0.2s ease, transform 0.15s ease;
@@ -963,6 +1054,11 @@ const CSS = `
     box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
   }
   .fcc-cal-expanded[data-accent="muay-thai"] .fcc-cal-action:hover { background: #1d4ed8; }
+  .fcc-cal-expanded[data-accent="attended"] .fcc-cal-action {
+    background: #16a34a;
+    box-shadow: 0 8px 18px rgba(22, 163, 74, 0.22);
+  }
+  .fcc-cal-expanded[data-accent="attended"] .fcc-cal-action:hover { background: #15803d; }
   .fcc-cal-expanded[data-accent="mixed"] .fcc-cal-action {
     background: #7c3aed;
     box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);

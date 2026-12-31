@@ -197,12 +197,15 @@ export type MiniCalendarDayProps = ComponentProps<typeof Button> & {
   today?: Date;
   /** Shows a small indicator under the date, e.g. when a session is scheduled. */
   hasSession?: boolean;
+  /** Indicator color; defaults to white. */
+  sessionColor?: string;
 };
 
 export const MiniCalendarDay = ({
   date,
   today,
   hasSession = false,
+  sessionColor,
   className,
   ...props
 }: MiniCalendarDayProps) => {
@@ -249,8 +252,11 @@ export const MiniCalendarDay = ({
         aria-hidden="true"
         className={cn(
           "size-1.5 rounded-full transition-colors",
-          hasSession ? "bg-white" : "bg-transparent"
+          !hasSession && "bg-transparent"
         )}
+        style={
+          hasSession ? { backgroundColor: sessionColor ?? "#ffffff" } : undefined
+        }
       />
     </Button>
   );

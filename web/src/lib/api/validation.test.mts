@@ -26,9 +26,9 @@ test("validasi server menolak input publik tidak valid", async () => {
 
 test("token QR dibuat acak dan berumur 15 menit", async () => {
   const { generateQrToken, QR_TTL_MS } = await import(qrHref);
-  const first = generateQrToken("VIS");
-  const second = generateQrToken("VIS");
-  assert.match(first, /^VIS-[A-Za-z0-9_-]+$/);
+  const first = generateQrToken(new Date(2026, 11, 31, 10));
+  const second = generateQrToken(new Date(2026, 11, 31, 10));
+  assert.match(first, /^FCC-311226-[A-Za-z0-9]{4}$/);
   assert.notEqual(first, second);
   assert.equal(QR_TTL_MS, 15 * 60 * 1000);
 });

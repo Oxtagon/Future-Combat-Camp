@@ -78,7 +78,7 @@ export async function createAttendanceQr(
       attendanceId = created.id;
     }
 
-    const token = generateQrToken("ATT");
+    const token = generateQrToken(now);
     const expiresAt = new Date(now.getTime() + QR_TTL_MS);
     const qr = await tx.qrToken.create({
       data: {

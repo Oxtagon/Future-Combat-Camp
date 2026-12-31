@@ -60,6 +60,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ACCENT_COLOR: Record<CalendarEventAccent, string> = {
   boxing: "#dc2626",
   "muay-thai": "#2563eb",
+  attended: "#16a34a",
   mixed: "#7c3aed",
   holiday: "#64748b",
 };
@@ -296,7 +297,7 @@ export function FccScheduleHandler({ classes, sessions, changes, todayIso, onRef
       date: date.getDate(),
       title: classNames.length > 1 ? "Campuran" : (classNames[0] ?? "Jadwal kelas"),
       description: details.join(" · "),
-      badge: `${ordered.length} sesi${accent === "mixed" ? " · Campuran" : ""}${hasChange ? " · Ada perubahan" : ""}`,
+      badge: `${ordered.length} sesi${classNames.length > 1 ? " · Campuran" : ""}${hasChange ? " · Ada perubahan" : ""}`,
       status,
       accent,
       weekLabel: hasChange ? "Perubahan jadwal" : "Jadwal kelas",

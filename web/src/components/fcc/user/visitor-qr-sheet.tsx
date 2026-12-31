@@ -2,7 +2,7 @@
 
 import { Clock, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { MockQr } from "@/components/fcc/user/mock-qr";
+import { AnimatedQrCode } from "@/components/motion/qr-code";
 import {
   Sheet,
   SheetClose,
@@ -43,6 +43,12 @@ export function VisitorQrSheet({
   qr: VisitorQrData | null;
 }) {
   const [now, setNow] = useState<number | null>(null);
+  const [qrShown, setQrShown] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setQrShown(open));
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,10 +102,12 @@ export function VisitorQrSheet({
         </SheetHeader>
 
         <div className="mt-5 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
-          <MockQr
+          <AnimatedQrCode
             value={token}
-            className="mx-auto max-w-[220px] rounded-2xl"
-            label={`QR absensi ${details.name || "pengunjung"}`}
+            shown={qrShown}
+            size={220}
+            labels={{ label: `QR absensi ${details.name || "pengunjung"}` }}
+            className="mx-auto rounded-2xl"
           />
           <div className="mt-4 text-center">
             <p className="text-base font-extrabold">

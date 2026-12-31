@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Bell,
+  CalendarClock,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Dumbbell,
   Flame,
   QrCode,
@@ -44,7 +48,6 @@ import {
   getScheduleChangesForClass,
   memberStatusView,
   membershipProgress,
-  remainingSessionCount,
   type AttendanceQrResponse,
   type AttendanceQrView,
   type MemberAttendanceRecord,
@@ -71,6 +74,13 @@ function startOfLocalWeek(date: Date) {
   return start;
 }
 
+function classScheduleColor(jenis: string) {
+  const value = jenis.toLowerCase();
+  if (value.includes("boxing")) return "#dc2626";
+  if (value.includes("muay") || value.includes("thai")) return "#2563eb";
+  return "#ffffff";
+}
+
 export default function UserHomePage() {
   const [data, setData] = useState<HomeData | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -79,9 +89,11 @@ export default function UserHomePage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [calendarMonthOffset, setCalendarMonthOffset] = useState(0);
   const [qrBySession, setQrBySession] = useState<Record<string, AttendanceQrView>>({});
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [qrShown, setQrShown] = useState(false);
   const [qrLoading, setQrLoading] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [calloutOpen, setCalloutOpen] = useState(false);
@@ -133,6 +145,7 @@ export default function UserHomePage() {
         setQrBySession(activeQrBySession);
         setQrSessionId(null);
         setQrOpen(false);
+        setQrShown(false);
       })
       .catch((loadError: unknown) => {
         if (cancelled) return;
@@ -150,6 +163,36 @@ export default function UserHomePage() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (calendarScrollRef.current) calendarScrollRef.current.scrollLeft = 0;
+  }, [calendarMonthOffset]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshProfile() {
+      try {
+        const profile = await apiGet<MemberProfile>("/api/member/me");
+        if (!cancelled) {
+          setData((current) => (current ? { ...current, profile } : current));
+        }
+      } catch {
+        // Biarkan data terakhir tetap tampil jika penyegaran gagal.
+      }
+    }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshProfile();
+    };
+    const interval = window.setInterval(refreshWhenVisible, 15_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, []);
 
   useEffect(() => {
     if (loading || !now) return;
@@ -184,6 +227,7 @@ export default function UserHomePage() {
       new Date(existingQr.qr.expiresAt).getTime() > Date.now()
     ) {
       setQrSessionId(session.id);
+      setQrShown(true);
       setQrOpen(true);
       return;
     }
@@ -206,6 +250,7 @@ export default function UserHomePage() {
         },
       }));
       setQrSessionId(session.id);
+      setQrShown(true);
       setQrOpen(true);
       setData((current) =>
         current
@@ -299,25 +344,24 @@ export default function UserHomePage() {
     ? daysUntil(activeMembership.endDate, now)
     : null;
   const remainingSessions = activeMembership
-    ? remainingSessionCount(
-        schedule.sessions,
-        profile.classId,
-        activeMembership.endDate,
-        now,
-      )
+    ? profile.trainingSessions
     : null;
   const todayIso = toIsoDate(now);
   const calendarToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const calendarMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const calendarDaysInMonth = new Date(
+  const calendarMonthStart = new Date(
     now.getFullYear(),
-    now.getMonth() + 1,
+    now.getMonth() + calendarMonthOffset,
+    1,
+  );
+  const calendarDaysInMonth = new Date(
+    calendarMonthStart.getFullYear(),
+    calendarMonthStart.getMonth() + 1,
     0,
   ).getDate();
   const calendarMonthLabel = new Intl.DateTimeFormat("id-ID", {
     month: "long",
     year: "numeric",
-  }).format(now);
+  }).format(calendarMonthStart);
   const todayLabel = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
     day: "numeric",
@@ -343,8 +387,11 @@ export default function UserHomePage() {
       calendarSessionDates.add(apiDateOnly(change.replacementSession.date));
     }
   }
-  const hasCalendarSession = (date: Date) =>
-    calendarSessionDates.has(toIsoDate(date));
+  const calendarSessionColor = classScheduleColor(profile.class.jenis);
+  const hasCalendarSession = (date: Date) => {
+    const dateIso = toIsoDate(date);
+    return dateIso >= todayIso && calendarSessionDates.has(dateIso);
+  };
 
   const weekStart = startOfLocalWeek(now);
   const weekEnd = new Date(weekStart);
@@ -423,14 +470,32 @@ export default function UserHomePage() {
           onValueChange={(date) => {
             if (date) setSelectedDate(date);
           }}
-          defaultStartDate={calendarMonthStart}
+          startDate={calendarMonthStart}
           days={calendarDaysInMonth}
           aria-label="Kalender bulan ini"
           className="mt-4 w-full min-w-0 flex-col items-stretch gap-1 rounded-[1.5rem] border border-white/20 bg-white/[0.08] px-1.5 py-1.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_24px_50px_rgba(8,18,74,0.18)] backdrop-blur-sm backdrop-saturate-150"
         >
-          <p className="px-2 pt-0.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
-            {calendarMonthLabel}
-          </p>
+          <div className="flex items-center justify-center gap-1.5 px-2 pt-0.5">
+            <button
+              type="button"
+              aria-label="Bulan sebelumnya"
+              onClick={() => setCalendarMonthOffset((offset) => offset - 1)}
+              className="flex size-5 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <ChevronLeft className="size-3.5" />
+            </button>
+            <p className="min-w-[7.5rem] text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              {calendarMonthLabel}
+            </p>
+            <button
+              type="button"
+              aria-label="Bulan berikutnya"
+              onClick={() => setCalendarMonthOffset((offset) => offset + 1)}
+              className="flex size-5 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <ChevronRight className="size-3.5" />
+            </button>
+          </div>
           <div
             ref={calendarScrollRef}
             data-mini-calendar-scroll
@@ -443,6 +508,7 @@ export default function UserHomePage() {
                   date={date}
                   today={calendarToday}
                   hasSession={hasCalendarSession(date)}
+                  sessionColor={calendarSessionColor}
                 />
               )}
             </MiniCalendarDays>
@@ -494,7 +560,7 @@ export default function UserHomePage() {
         </div>
       </section>
 
-      <section className="relative z-10 flex flex-1 flex-col rounded-t-[2.75rem] bg-white px-8 pb-[4.5rem] pt-4 text-[#101633]">
+      <section className="relative z-10 flex flex-1 flex-col rounded-t-[2.75rem] bg-white px-8 pb-28 pt-4 text-[#101633]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-extrabold tracking-tight">Pilih sesi hari ini</h2>
           <p className="shrink-0 pt-1 text-right text-[12px] leading-4 text-[#73809c]">{todayLabel}</p>
@@ -571,28 +637,39 @@ export default function UserHomePage() {
           />
         )}
 
-        <div className="mt-4 rounded-[1.5rem] border border-[#efd394] bg-[#fff5dc] p-2.5">
+        <div className="mt-4 rounded-[1.5rem] border border-[#efd394] bg-[#fff5dc] p-3.5 shadow-[0_10px_24px_rgba(167,122,0,0.08)]">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[13px] font-extrabold leading-5">
-                {activeMembership
-                  ? `Member berakhir ${formatDateId(apiDateOnly(activeMembership.endDate))}`
-                  : "Membership tidak aktif"}
-              </p>
-              <p className="mt-0.5 text-[10px] leading-4 text-[#7a642e]">
-                {activeMembership
-                  ? `Sisa ${remainingDays ?? 0} hari · perpanjang sebelum habis`
-                  : "Ajukan perpanjangan untuk mengaktifkan kembali."}
-              </p>
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#ffe8b0] text-[#7a5b00]">
+                <CalendarClock className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8a6a1a]">
+                  Membership
+                </p>
+                <p className="mt-0.5 text-[13px] font-extrabold leading-5 text-[#3d2e06]">
+                  {activeMembership
+                    ? `Aktif sampai ${formatDateId(apiDateOnly(activeMembership.endDate))}`
+                    : "Membership tidak aktif"}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-4 text-[#7a642e]">
+                  {activeMembership
+                    ? `Sisa ${remainingDays ?? 0} hari. Perpanjang sebelum masa aktif berakhir.`
+                    : "Perpanjang untuk mengaktifkan kembali membership."}
+                </p>
+              </div>
             </div>
-            <Link href="/user/perpanjang" className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)] transition-transform active:translate-y-px">
+            <Link
+              href="/user/perpanjang"
+              className="shrink-0 rounded-full bg-blue-800 px-3.5 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)] transition-transform active:translate-y-px"
+            >
               Perpanjang
             </Link>
           </div>
 
-          <div className="mt-2.5 h-1.5 rounded-full bg-[#e9d7a1]">
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#ead8a3]">
             <div
-              className="h-1.5 rounded-full bg-[#a77a00]"
+              className="h-full rounded-full bg-[#a77a00] transition-[width] duration-500 ease-out"
               style={{
                 width: `${activeMembership ? membershipProgress(activeMembership.startDate, activeMembership.endDate, now) : 0}%`,
               }}
@@ -600,57 +677,70 @@ export default function UserHomePage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCalloutOpen(true)}
-          className="mt-3 flex w-full items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5 text-left transition-colors hover:bg-[#e4ecff]"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
-            <Swords className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-extrabold leading-5">Callout &amp; Sparing</p>
-            <p className="text-[10px] leading-4 text-[#687591]">
-              {incomingCalloutCount > 0
-                ? `${incomingCalloutCount} menunggu konfirmasi kamu`
-                : "Tantang atau ajak sparing member dan coach"}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)]">
-            Buka
-          </span>
-        </button>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => setCalloutOpen(true)}
+            className="group flex h-full min-w-0 flex-col justify-between gap-2 rounded-[1.25rem] border border-[#c9d7fb] bg-[#eef3ff] p-3 text-left transition-colors hover:border-[#a9c0f7] hover:bg-[#e4ecff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2046e9]/40 active:translate-y-px"
+          >
+            <span className="flex items-start justify-between gap-1">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-[0.65rem] bg-blue-800 text-white shadow-[0_6px_14px_rgba(32,70,233,0.24)]">
+                <Swords className="size-4" />
+              </span>
+              <ArrowUpRight className="size-3.5 shrink-0 text-[#2046e9]/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </span>
+            <span className="block min-w-0">
+              <span className="block text-[11px] font-extrabold leading-[1.2]">
+                Callout &amp; Sparing
+              </span>
+              <span className="mt-0.5 block truncate text-[9px] font-medium leading-3 text-[#687591]">
+                {incomingCalloutCount > 0
+                  ? `${incomingCalloutCount} menunggu`
+                  : "Tantang sparing"}
+              </span>
+            </span>
+          </button>
 
-        <Link
-          href="/user/private-training"
-          className="mt-3 flex items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5 transition-colors hover:bg-[#e4ecff]"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
-            <Dumbbell className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-extrabold leading-5">Private Training</p>
-            <p className="text-[10px] leading-4 text-[#687591]">Pilih tanggal, waktu, dan jenis kelas</p>
-          </div>
-          <span className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)]">
-            Ajukan
-          </span>
-        </Link>
+          <Link
+            href="/user/private-training"
+            className="group flex h-full min-w-0 flex-col justify-between gap-2 rounded-[1.25rem] border border-[#c9d7fb] bg-[#eef3ff] p-3 text-left transition-colors hover:border-[#a9c0f7] hover:bg-[#e4ecff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2046e9]/40 active:translate-y-px"
+          >
+            <span className="flex items-start justify-between gap-1">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-[0.65rem] bg-blue-800 text-white shadow-[0_6px_14px_rgba(32,70,233,0.24)]">
+                <Dumbbell className="size-4" />
+              </span>
+              <ArrowUpRight className="size-3.5 shrink-0 text-[#2046e9]/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </span>
+            <span className="block min-w-0">
+              <span className="block text-[11px] font-extrabold leading-[1.2]">
+                Private Training
+              </span>
+              <span className="mt-0.5 block truncate text-[9px] font-medium leading-3 text-[#687591]">
+                Pilih jadwal
+              </span>
+            </span>
+          </Link>
 
-        <div className="mt-3 flex items-center gap-3 rounded-[1.5rem] border border-[#c9d7fb] bg-[#eef3ff] p-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-800 text-white">
-            <Users className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-extrabold leading-5">Join komunitas FCC</p>
-            <p className="text-[10px] leading-4 text-[#687591]">Info latihan dan event di grup member</p>
-          </div>
           <a
             href="https://chat.whatsapp.com/FV19ASpCJUzKXXFUwM5RrA"
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[10px] font-bold text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)] transition-transform active:translate-y-px">
-            Gabung
+            className="group flex h-full min-w-0 flex-col justify-between gap-2 rounded-[1.25rem] border border-[#c9d7fb] bg-[#eef3ff] p-3 text-left transition-colors hover:border-[#a9c0f7] hover:bg-[#e4ecff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2046e9]/40 active:translate-y-px"
+          >
+            <span className="flex items-start justify-between gap-1">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-[0.65rem] bg-blue-800 text-white shadow-[0_6px_14px_rgba(32,70,233,0.24)]">
+                <Users className="size-4" />
+              </span>
+              <ArrowUpRight className="size-3.5 shrink-0 text-[#2046e9]/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </span>
+            <span className="block min-w-0">
+              <span className="block text-[11px] font-extrabold leading-[1.2]">
+                Join komunitas
+              </span>
+              <span className="mt-0.5 block truncate text-[9px] font-medium leading-3 text-[#687591]">
+                Grup WhatsApp
+              </span>
+            </span>
           </a>
         </div>
       </section>
@@ -678,10 +768,11 @@ export default function UserHomePage() {
         open={qrOpen}
         onOpenChange={(open) => {
           setQrOpen(open);
-          if (!open) setQrSessionId(null);
+          setQrShown(open);
         }}
         qr={qrResult}
         memberName={profile.name}
+        shown={qrShown}
       />
 
       <Sheet open={notifOpen} onOpenChange={setNotifOpen}>

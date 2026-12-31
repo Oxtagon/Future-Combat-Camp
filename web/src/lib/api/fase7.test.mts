@@ -254,7 +254,7 @@ test("Visit membuat QR acak 15 menit tanpa kuota 20", async () => {
   visitIds.push(second.visit.id);
 
   assert.equal(first.visit.status, "PENDING");
-  assert.match(first.qr.token, /^VIS-/);
+  assert.match(first.qr.token, /^FCC-\d{6}-[A-Za-z0-9]{4}$/);
   assert.notEqual(first.qr.token, second.qr.token);
   assert.equal(
     new Date(first.qr.expiresAt).getTime() - new Date(first.qr.createdAt).getTime(),
@@ -300,7 +300,7 @@ test("Visit membuat QR acak 15 menit tanpa kuota 20", async () => {
   assert.equal(group.visit.birthDate, null);
   assert.equal(group.visit.gender, null);
   assert.equal(group.visit.category, "PELAJAR");
-  assert.match(group.qr.token, /^VIS-/);
+  assert.match(group.qr.token, /^FCC-\d{6}-[A-Za-z0-9]{4}$/);
 
   await assert.rejects(
     publicApi.createVisitAndQr(

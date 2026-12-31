@@ -8,8 +8,10 @@ import { UserScheduleSkeleton } from "@/components/fcc/user/user-page-skeletons"
 import { UserEmptyState, UserPageError } from "@/components/fcc/user/user-states";
 import {
   CellToCardCalendarExpansion,
+  type CalendarEventAccent,
   type CellToCardCalendarAction,
   type CellToCardCalendarEvent,
+  type CellToCardLegendItem,
 } from "@/components/ui/cell-to-card-calendar-expansion";
 import {
   Sheet,
@@ -31,6 +33,7 @@ import {
   uniqueSessionTimes,
   upcomingWeekdayLabels,
   type CalendarEventStatus,
+  type MemberAttendanceRecord,
   type MemberLeaveRequest,
   type MemberLeaveRequestMutation,
   type MemberProfile,
@@ -50,8 +53,83 @@ type LeaveTarget = {
   className: string;
 };
 
+const CALENDAR_LEGEND: CellToCardLegendItem[] = [
+  { label: "Boxing", accent: "boxing" },
+  { label: "Muay Thai", accent: "muay-thai" },
+  { label: "Sudah absen", accent: "attended" },
+  { label: "Perubahan jadwal", accent: "mixed" },
+  { label: "Libur (Minggu)", accent: "holiday" },
+];
+
 function uniqueStrings(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
+}
+
+function classAccentKey(jenis: string): "boxing" | "muay-thai" | null {
+  const value = jenis.toLowerCase();
+  if (value.includes("boxing")) return "boxing";
+  if (value.includes("muay") || value.includes("thai")) return "muay-thai";
+  return null;
+}
+
+function defaultAccentForDate(date: Date): CalendarEventAccent {
+  const weekday = date.getDay();
+  if (weekday === 0) return "holiday";
+  return weekday % 2 === 1 ? "muay-thai" : "boxing";
+}
+
+function buildMonthDayAccents(
+  schedule: MemberScheduleResponse,
+  className: string,
+  year: number,
+  month: number,
+  todayIso: string,
+  attendance: MemberAttendanceRecord[],
+): Record<number, CalendarEventAccent> {
+  const classAccent = classAccentKey(className);
+  const changeDates = new Set<string>();
+  for (const { change, originalSession } of getScheduleChangesForClass(
+    schedule,
+  )) {
+    changeDates.add(apiDateOnly(originalSession.date));
+    if (change.replacementSession) {
+      changeDates.add(apiDateOnly(change.replacementSession.date));
+    }
+  }
+  const attendedDates = new Set(
+    attendance
+      .filter((record) => record.status === "APPROVED")
+      .map((record) => apiDateOnly(record.session.date))
+      .filter((date) => date <= todayIso),
+  );
+  const sessionDates = new Set(
+    schedule.sessions
+      .filter(
+        (session) =>
+          session.classId === schedule.classId &&
+          session.status !== "CANCELLED",
+      )
+      .map((session) => apiDateOnly(session.date)),
+  );
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const accents: Record<number, CalendarEventAccent> = {};
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day);
+    const dateIso = toIsoDate(date);
+    const weekdayAccent = defaultAccentForDate(date);
+    if (weekdayAccent === "holiday") {
+      accents[day] = "holiday";
+    } else if (changeDates.has(dateIso)) {
+      accents[day] = "mixed";
+    } else if (attendedDates.has(dateIso)) {
+      accents[day] = "attended";
+    } else if (sessionDates.has(dateIso) && classAccent) {
+      accents[day] = classAccent;
+    } else {
+      accents[day] = weekdayAccent;
+    }
+  }
+  return accents;
 }
 
 function buildScheduleEvents(
@@ -277,10 +355,19 @@ function buildScheduleEvents(
           .map((event) => event.weekLabel ?? "")
           .filter((label) => label.length > 0),
       );
-      const actions = events.flatMap((event) => [
+      const actions: CellToCardCalendarAction[] = [];
+      const seenActionKeys = new Set<string>();
+      for (const action of events.flatMap((event) => [
         ...(event.actions ?? []),
         ...(event.action ? [event.action] : []),
-      ]);
+      ])) {
+        const key = action.href
+          ? `${action.label}|${action.href}`
+          : action.label;
+        if (seenActionKeys.has(key)) continue;
+        seenActionKeys.add(key);
+        actions.push(action);
+      }
 
       return {
         date,
@@ -299,6 +386,7 @@ function buildScheduleEvents(
 export default function UserSchedulePage() {
   const [data, setData] = useState<ScheduleData | null>(null);
   const [leaves, setLeaves] = useState<MemberLeaveRequest[]>([]);
+  const [attendance, setAttendance] = useState<MemberAttendanceRecord[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -347,6 +435,14 @@ export default function UserSchedulePage() {
       })
       .catch(() => {
         if (!cancelled) setLeaves([]);
+      });
+
+    apiGet<MemberAttendanceRecord[]>("/api/member/attendance")
+      .then((attendanceRows) => {
+        if (!cancelled) setAttendance(attendanceRows);
+      })
+      .catch(() => {
+        if (!cancelled) setAttendance([]);
       });
 
     return () => {
@@ -450,6 +546,14 @@ export default function UserSchedulePage() {
     leaves,
     leaveQuotaLeft > 0,
     openLeaveSheet,
+  );
+  const monthDayAccents = buildMonthDayAccents(
+    schedule,
+    className,
+    year,
+    month,
+    todayIso,
+    attendance,
   );
   const hasSchedule = ownSessions.length > 0 || changeRows.length > 0;
 
@@ -558,7 +662,15 @@ export default function UserSchedulePage() {
             year={year}
             month={month}
             today={now.getDate()}
+            dayAccents={monthDayAccents}
             events={monthEvents}
+            emptyDayDetail={{
+              title: "Tidak ada sesi",
+              description: "Tidak ada jadwal latihan pada tanggal ini.",
+              badge: "Kosong",
+            }}
+            legend={CALENDAR_LEGEND}
+            legendPosition="bottom"
           />
         ) : (
           <UserEmptyState

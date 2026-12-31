@@ -199,7 +199,7 @@ export async function createVisitAndQr(
   const input = validateVisitInput(body);
   await requireActiveClass(input.classId);
 
-  const token = generateQrToken("VIS");
+  const token = generateQrToken(now);
   const expiresAt = new Date(now.getTime() + QR_TTL_MS);
 
   const result = await prisma.$transaction(async (tx) => {

@@ -21,7 +21,9 @@ export function AnimatedDropdown({
   leadingIcon: LeadingIcon,
   disabled,
   triggerClassName,
+  menuClassName,
   iconOnlyWhenEmpty,
+  iconOnly: forceIconOnly,
   ariaLabel,
   emptyValue,
 }: {
@@ -33,7 +35,9 @@ export function AnimatedDropdown({
   leadingIcon?: LucideIcon;
   disabled?: boolean;
   triggerClassName?: string;
+  menuClassName?: string;
   iconOnlyWhenEmpty?: boolean;
+  iconOnly?: boolean;
   ariaLabel?: string;
   emptyValue?: string;
 }) {
@@ -45,7 +49,7 @@ export function AnimatedDropdown({
     ? undefined
     : options.find((option) => option.value === value);
   const selectedLabel = selected?.label ?? placeholder;
-  const iconOnly = Boolean(iconOnlyWhenEmpty && isUnselected);
+  const iconOnly = Boolean(forceIconOnly) || Boolean(iconOnlyWhenEmpty && isUnselected);
 
   useEffect(() => {
     if (!open) return;
@@ -119,7 +123,7 @@ export function AnimatedDropdown({
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -6, scale: 0.96, filter: "blur(10px)" }}
             transition={{ duration: 0.3, ease: "circOut" }}
-            className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 flex min-w-44 flex-col gap-1 rounded-xl border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(214,224,205,0.30))] p-1 shadow-[0_6px_18px_rgba(26,20,54,0.06)] backdrop-blur-md">
+            className={cn("absolute left-0 right-0 top-[calc(100%+8px)] z-50 flex min-w-44 flex-col gap-1 rounded-xl border border-white/75 bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(214,224,205,0.30))] p-1 shadow-[0_6px_18px_rgba(26,20,54,0.06)] backdrop-blur-md", menuClassName)}>
             {options.map((option, index) => {
               const isSelected = option.value === value;
 

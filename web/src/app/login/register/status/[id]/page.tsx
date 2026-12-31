@@ -28,20 +28,44 @@ function RegistrationStatusContent() {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/public/registrations/${encodeURIComponent(params.id)}`)
-      .then(async (response) => {
+    async function loadRegistration() {
+      try {
+        const response = await fetch(
+          `/api/public/registrations/${encodeURIComponent(params.id)}`,
+          { cache: "no-store" },
+        );
         const payload = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(payload?.error ?? "Status pendaftaran gagal dimuat.");
-        return payload.data as RegistrationStatus;
-      })
-      .then((data) => {
-        if (active) setRegistration(data);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Status pendaftaran gagal dimuat.");
-      });
+        if (!response.ok) {
+          throw new Error(payload?.error ?? "Status pendaftaran gagal dimuat.");
+        }
+        if (active) {
+          setRegistration(payload.data as RegistrationStatus);
+          setError(null);
+        }
+      } catch (cause: unknown) {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Status pendaftaran gagal dimuat.",
+          );
+        }
+      }
+    }
+    void loadRegistration();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadRegistration();
+    }, 5000);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void loadRegistration();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
   }, [params.id]);
 

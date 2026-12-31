@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Clock } from "lucide-react";
 import gsap from "gsap";
-import { MockQr } from "@/components/fcc/user/mock-qr";
+import { AnimatedQrCode } from "@/components/motion/qr-code";
 import {
   Sheet,
   SheetContent,
@@ -23,27 +23,29 @@ export function QrSheet({
   onOpenChange,
   qr,
   memberName,
+  shown,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   qr: AttendanceQrView | null;
   memberName: string;
+  shown: boolean;
 }) {
   return (
     <Sheet open={open && Boolean(qr)} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         showCloseButton={false}
+        keepMounted
         data-lenis-prevent=""
         className="mx-auto max-h-[calc(100svh-1rem)] max-w-[480px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[2.5rem] border-0 bg-white px-5 pb-8 pt-4 text-[#101633] shadow-[0_-20px_60px_rgba(8,18,74,0.24)]"
       >
-        {qr ? (
-          <QrSheetBody
-            qr={qr}
-            memberName={memberName}
-            onOpenChange={onOpenChange}
-          />
-        ) : null}
+        <QrSheetBody
+          qr={qr}
+          shown={shown}
+          memberName={memberName}
+          onOpenChange={onOpenChange}
+        />
       </SheetContent>
     </Sheet>
   );
@@ -58,22 +60,26 @@ function formatCountdown(seconds: number) {
 
 function QrSheetBody({
   qr,
+  shown,
   memberName,
   onOpenChange,
 }: {
-  qr: AttendanceQrView;
+  qr: AttendanceQrView | null;
+  shown: boolean;
   memberName: string;
   onOpenChange: (open: boolean) => void;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const createdAtMs = new Date(qr.qr.createdAt).getTime();
-  const expiresAtMs = new Date(qr.qr.expiresAt).getTime();
-  const remainingMs = Math.max(0, expiresAtMs - nowMs);
+  const createdAtMs = qr ? new Date(qr.qr.createdAt).getTime() : 0;
+  const expiresAtMs = qr ? new Date(qr.qr.expiresAt).getTime() : 0;
+  const remainingMs = qr ? Math.max(0, expiresAtMs - nowMs) : 0;
   const secondsLeft = Math.ceil(remainingMs / 1000);
   const durationMs = Math.max(1, expiresAtMs - createdAtMs);
-  const progress = Math.min(1, Math.max(0, remainingMs / durationMs));
-  const expired = remainingMs <= 0;
+  const progress = qr
+    ? Math.min(1, Math.max(0, remainingMs / durationMs))
+    : 0;
+  const expired = Boolean(qr) && remainingMs <= 0;
 
   useEffect(() => {
     const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -220,6 +226,7 @@ function QrSheetBody({
   }, [onOpenChange]);
 
   useEffect(() => {
+    if (!shown || !qr) return;
     const root = contentRef.current;
     if (!root) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -238,7 +245,7 @@ function QrSheetBody({
     }, root);
 
     return () => ctx.revert();
-  }, []);
+  }, [shown, qr]);
 
   return (
     <div ref={contentRef}>
@@ -251,33 +258,37 @@ function QrSheetBody({
       </SheetHeader>
 
       <div data-qr-card className="mt-4 rounded-[1.75rem] border border-[#dbe4ff] bg-[#f8faff] p-4">
-        <MockQr
-          value={qr.qr.token}
-          className="mx-auto max-w-[240px] rounded-2xl"
-          label={`QR absen ${memberName}`}
+        <AnimatedQrCode
+          value={qr?.qr.token ?? ""}
+          shown={shown}
+          size={240}
+          labels={{ label: `QR absen ${memberName}` }}
+          className="mx-auto rounded-2xl"
         />
-        <div className="mt-4 text-center">
-          <p className="text-base font-extrabold">{memberName}</p>
-          <p className="mt-1 text-sm text-[#6d7994]">
-            {qr.session.class.jenis} ·{" "}
-            {formatTimeRange(qr.session.startTime, qr.session.endTime)} ·{" "}
-            {formatDateLongId(apiDateOnly(qr.session.date))}
-          </p>
-          <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
-            {qr.qr.token}
-          </p>
-          <div className="mx-auto mt-2 h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[#dbe4ff]">
-            <div
-              className="h-full rounded-full bg-[#2046e9] transition-[width] duration-1000 ease-linear"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
+        {qr ? (
+          <div className="mt-4 text-center">
+            <p className="text-base font-extrabold">{memberName}</p>
+            <p className="mt-1 text-sm text-[#6d7994]">
+              {qr.session.class.jenis} ·{" "}
+              {formatTimeRange(qr.session.startTime, qr.session.endTime)} ·{" "}
+              {formatDateLongId(apiDateOnly(qr.session.date))}
+            </p>
+            <p className="mt-2 break-all font-mono text-sm font-extrabold tracking-wider text-[#2046e9]">
+              {qr.qr.token}
+            </p>
+            <div className="mx-auto mt-2 h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[#dbe4ff]">
+              <div
+                className="h-full rounded-full bg-[#2046e9] transition-[width] duration-1000 ease-linear"
+                style={{ width: `${Math.round(progress * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-[#6d7994]">
+              {expired
+                ? "QR kedaluwarsa. Kembali ke Beranda untuk membuat QR baru."
+                : `Berlaku ${formatCountdown(secondsLeft)}`}
+            </p>
           </div>
-          <p className="mt-1.5 text-xs text-[#6d7994]">
-            {expired
-              ? "QR kedaluwarsa. Kembali ke Beranda untuk membuat QR baru."
-              : `Berlaku ${formatCountdown(secondsLeft)}`}
-          </p>
-        </div>
+        ) : null}
       </div>
 
       <div data-qr-status className="mt-5 flex justify-center">

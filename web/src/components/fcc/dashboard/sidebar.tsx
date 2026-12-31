@@ -19,6 +19,7 @@ import { useAuthSession } from "@/components/fcc/auth/session-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -184,9 +185,11 @@ function SidebarAccount() {
         side="right"
         sideOffset={16}
       >
-        <DropdownMenuLabel>
-          {account?.role ? `Akun ${account.role}` : "Akun Admin"}
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {account?.role ? `Akun ${account.role}` : "Akun Admin"}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/dashboard/admin" />}>
           Profil

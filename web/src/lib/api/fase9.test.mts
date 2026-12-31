@@ -227,7 +227,7 @@ test("Member hanya mengakses data sendiri: profil, jadwal, absensi, notifikasi, 
     now,
   );
   assert.equal(qrA.status, "PENDING");
-  assert.match(qrA.qr.token, /^ATT-/);
+  assert.match(qrA.qr.token, /^FCC-\d{6}-[A-Za-z0-9]{4}$/);
   assert.ok(qrA.qr.expiresAt > qrA.qr.createdAt);
 
   const sessionsForA = (await schedulingApi.listMemberSessions(

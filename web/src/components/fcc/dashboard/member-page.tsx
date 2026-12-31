@@ -588,11 +588,13 @@ export function FccMemberPage() {
       <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
         <SheetContent
           side="bottom"
-          className="mx-auto max-h-[calc(100svh-2rem)] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-t-[2rem] border-0 bg-white px-5 pb-8 pt-5"
+          className="mx-auto max-h-[calc(100svh-2rem)] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-t-[2rem] border-0 bg-white px-5 pb-8 pt-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
         >
           <SheetHeader className="gap-0 p-0 pr-10">
             <SheetTitle className="text-xl font-medium">Detail member</SheetTitle>
-            <SheetDescription className="mt-1 text-sm text-muted-foreground">Data member dan membership</SheetDescription>
+            <SheetDescription className="mt-1 text-sm text-muted-foreground">
+              Informasi akun, membership, dan riwayat pengajuan member.
+            </SheetDescription>
           </SheetHeader>
           {selected ? (
             <MemberDetail
@@ -796,14 +798,16 @@ function MemberDetail({
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border/60 p-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">Sisa sesi</p>
-          <p className="text-xs text-muted-foreground">Atur sisa sesi latihan member.</p>
+          <p className="text-xs text-muted-foreground">
+            Kurangi atau tambah kuota sesi latihan.
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="icon"
-            aria-label={`Kurangi sesi latihan ${member.name}`}
+            aria-label={`Kurangi satu sesi latihan ${member.name}`}
             disabled={sessionBusy || member.trainingSessions <= 0}
             onClick={() => onAdjustSessions(-1)}
             className="size-10 rounded-full border-border bg-card"
@@ -815,7 +819,7 @@ function MemberDetail({
             type="button"
             variant="outline"
             size="icon"
-            aria-label={`Tambah sesi latihan ${member.name}`}
+            aria-label={`Tambah satu sesi latihan ${member.name}`}
             disabled={sessionBusy}
             onClick={() => onAdjustSessions(1)}
             className="size-10 rounded-full border-border bg-card"
@@ -827,12 +831,12 @@ function MemberDetail({
       {sessionError ? <div className="mt-2"><Notice tone="error">{sessionError}</Notice></div> : null}
 
       <dl className="mt-5 space-y-2 text-sm">
-        <DetailRow label="WhatsApp" value={member.phone ?? "—"} />
+        <DetailRow label="Nomor WhatsApp" value={member.phone ?? "Belum diisi"} />
         {member.email ? <DetailRow label="Email" value={member.email} /> : null}
         {member.birthDate ? <DetailRow label="Tanggal lahir" value={formatDateId(member.birthDate)} /> : null}
         {member.gender ? <DetailRow label="Jenis kelamin" value={GENDER_LABEL[member.gender]} /> : null}
-        <DetailRow label="Masa aktif" value={member.status === "PENDING" ? "Menunggu persetujuan & pembayaran" : latest ? `${formatDateId(latest.startDate)} – ${formatDateId(latest.endDate)}` : "—"} />
-        <DetailRow label="Member sejak" value={formatDateId(member.registeredAt)} />
+        <DetailRow label="Masa aktif" value={member.status === "PENDING" ? "Menunggu persetujuan admin" : latest ? `${formatDateId(latest.startDate)} – ${formatDateId(latest.endDate)}` : "Belum aktif"} />
+        <DetailRow label="Terdaftar sejak" value={formatDateId(member.registeredAt)} />
       </dl>
 
       {member.status === "APPROVED" ? (
@@ -841,7 +845,7 @@ function MemberDetail({
           onClick={onRenew}
           className="mt-5 h-12 w-full rounded-full text-sm font-medium"
         >
-          Perpanjang Membership
+          Perpanjang membership
         </Button>
       ) : null}
       <Link
@@ -853,36 +857,46 @@ function MemberDetail({
             : "mt-5 bg-primary text-primary-foreground",
         )}
       >
-        Buka pusat verifikasi
+        Buka halaman verifikasi
       </Link>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         {s === "Pending"
-          ? "Setujui pendaftaran dan konfirmasi pembayaran di halaman Verifikasi."
-          : "Perpanjangan diajukan Member lalu disetujui dan dicatat pembayarannya di halaman Verifikasi."}
+          ? "Setujui pendaftaran member di halaman Verifikasi untuk mengaktifkan membership."
+          : "Perpanjangan yang diajukan member diproses di halaman Verifikasi."}
       </p>
 
       <div className="mt-5 border-t border-border/60 pt-4">
-        <p className="text-sm font-medium">Riwayat perpanjangan</p>
-        <ul className="mt-3 space-y-3">
-          {[...member.memberships]
-            .sort((a, b) => b.startDate.getTime() - a.startDate.getTime())
-            .map((m, index) => (
-              <li key={`m-${index}`} className="flex gap-2 text-sm">
-                <History className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">Masa aktif {formatDateId(m.startDate)} – {formatDateId(m.endDate)}</p>
-                  <p className="text-xs text-muted-foreground">Status {m.status === "ACTIVE" ? "Aktif" : m.status}</p>
-                </div>
-              </li>
-            ))}
-        </ul>
+        <p className="text-sm font-medium">Riwayat membership</p>
+        {member.memberships.length === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Belum ada riwayat membership.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {[...member.memberships]
+              .sort((a, b) => b.startDate.getTime() - a.startDate.getTime())
+              .map((m, index) => (
+                <li key={`m-${index}`} className="flex gap-2 text-sm">
+                  <History className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium">
+                      {formatDateId(m.startDate)} – {formatDateId(m.endDate)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.status === "ACTIVE" ? "Aktif" : "Berakhir"}
+                    </p>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        )}
       </div>
 
       <div className="mt-5 border-t border-border/60 pt-4">
         <p className="text-sm font-medium">Riwayat pengajuan</p>
         {submissions.length === 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Belum ada pengajuan izin latihan, perpanjangan, atau Private Training.
+            Belum ada pengajuan dari member ini.
           </p>
         ) : (
           <ul className="mt-3 space-y-2.5">

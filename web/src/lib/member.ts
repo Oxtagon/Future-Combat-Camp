@@ -35,6 +35,7 @@ export type MemberProfile = {
   classId: string;
   registeredAt: string;
   status: MemberApprovalStatus;
+  trainingSessions: number;
   class: { id: string; jenis: string };
   account: {
     id: string;

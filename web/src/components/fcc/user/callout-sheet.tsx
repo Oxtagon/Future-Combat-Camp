@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Check, Swords, X } from "lucide-react";
+import { useRef, useState, type FormEvent, type TouchEvent } from "react";
+import { Check, Swords } from "lucide-react";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -55,6 +54,10 @@ export function CalloutSheet({
   const [rejectReason, setRejectReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const dragStartY = useRef<number | null>(null);
+  const dragY = useRef(0);
+  const dragTimer = useRef<number | undefined>(undefined);
 
   const candidateOptions =
     targetType === "COACH"
@@ -171,35 +174,93 @@ export function CalloutSheet({
     onOpenChange(next);
   }
 
+  function resetSheetTransform() {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+  }
+
+  function onHandleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1) return;
+    const sheet = event.currentTarget.closest<HTMLElement>(
+      '[data-slot="sheet-content"]',
+    );
+    if (!sheet) return;
+    if (dragTimer.current) window.clearTimeout(dragTimer.current);
+    sheetRef.current = sheet;
+    dragStartY.current = event.touches[0].clientY;
+    dragY.current = 0;
+    sheet.style.transition = "none";
+  }
+
+  function onHandleTouchMove(event: TouchEvent<HTMLDivElement>) {
+    const sheet = sheetRef.current;
+    if (!sheet || dragStartY.current === null || event.touches.length !== 1) {
+      return;
+    }
+    dragY.current = Math.max(
+      0,
+      event.touches[0].clientY - dragStartY.current,
+    );
+    sheet.style.transform = `translateY(${dragY.current}px)`;
+  }
+
+  function onHandleTouchEnd() {
+    const sheet = sheetRef.current;
+    if (!sheet || dragStartY.current === null) return;
+    dragStartY.current = null;
+    if (dragY.current > 90) {
+      sheet.style.transition = "transform 200ms cubic-bezier(0.4, 0, 1, 1)";
+      sheet.style.transform = `translateY(${sheet.offsetHeight + 24}px)`;
+      dragTimer.current = window.setTimeout(() => {
+        resetSheetTransform();
+        handleOpenChange(false);
+      }, 190);
+    } else {
+      sheet.style.transition =
+        "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+      sheet.style.transform = "translateY(0px)";
+      dragTimer.current = window.setTimeout(resetSheetTransform, 220);
+    }
+  }
+
+  function onHandleTouchCancel() {
+    const sheet = sheetRef.current;
+    if (!sheet || dragStartY.current === null) return;
+    dragStartY.current = null;
+    sheet.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+    sheet.style.transform = "translateY(0px)";
+    dragTimer.current = window.setTimeout(resetSheetTransform, 220);
+  }
+
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
-        side="center"
+        side="bottom"
         showCloseButton={false}
-        className="max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-[480px] overflow-y-auto overscroll-contain rounded-[2rem] border-0 bg-white px-5 pb-6 pt-5 text-[#101633] shadow-[0_24px_70px_rgba(8,18,74,0.35)]"
+        data-lenis-prevent=""
+        className="mx-auto max-h-[calc(100svh-1rem)] max-w-[480px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[2.5rem] border-0 bg-white px-5 pb-8 pt-4 text-[#101633] shadow-[0_-20px_60px_rgba(8,18,74,0.24)]"
       >
         <SheetHeader className="gap-0 p-0">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <SheetTitle className="text-xl font-extrabold tracking-tight">
-                Callout &amp; Sparing
-              </SheetTitle>
-              <SheetDescription className="mt-1 text-sm text-[#6d7994]">
-                Tantang atau ajak sparing member lain maupun coach. Setuju
-                atau tidak, admin yang memverifikasi.
-              </SheetDescription>
-            </div>
-            <SheetClose
-              render={
-                <button
-                  type="button"
-                  aria-label="Tutup callout"
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9]"
-                />
-              }
-            >
-              <X className="size-5" />
-            </SheetClose>
+          <div
+            role="presentation"
+            onTouchStart={onHandleTouchStart}
+            onTouchMove={onHandleTouchMove}
+            onTouchEnd={onHandleTouchEnd}
+            onTouchCancel={onHandleTouchCancel}
+            className="mx-auto -mt-1 flex h-6 w-16 touch-none items-center justify-center"
+          >
+            <span className="h-1.5 w-12 rounded-full bg-[#c8d4e8]" />
+          </div>
+          <div>
+            <SheetTitle className="text-xl font-extrabold tracking-tight">
+              Callout &amp; Sparing
+            </SheetTitle>
+            <SheetDescription className="mt-1 text-sm text-[#6d7994]">
+              Tantang atau ajak sparing member lain maupun coach. Setuju atau
+              tidak, admin yang memverifikasi.
+            </SheetDescription>
           </div>
         </SheetHeader>
 

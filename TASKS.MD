@@ -129,6 +129,7 @@ Detail frontend dan desain: `docs/USER-PAGES.md`, `docs/design/`, `docs/DECISION
 ## Catatan Teknis
 
 - Stack: Next.js 16.4.6, React 19.3, TypeScript, Tailwind CSS 4, Node.js 24, Recharts 3.11.3 (dipakai chart `@dashboardblocks` di `/dashboard/kelas`).
+- QR absensi member/visitor: `AnimatedQrCode` dari registry `@beui/qr-code` (`web/src/components/motion/qr-code.tsx`, canvas via paket `uqr`) tanpa logo di tengah; alias `@beui` di `web/components.json`; dependensi `clsx` dan `tailwind-merge` ditambahkan, `qrcode-generator` dihapus.
 - Database: Neon PostgreSQL + Prisma 7.10.1 + `@prisma/adapter-neon`; skema `web/prisma/schema.prisma`, migrasi `web/prisma/migrations`, seed `web/prisma/seed.ts`; generated client `web/src/generated/prisma` diabaikan git.
 - Auth: Better Auth + username plugin dengan `prismaAdapter` (`web/src/lib/auth/auth.ts`); tabel `User`, `Account`, `AuthSession`, `Verification`; guard halaman `web/src/proxy.ts`; hash password Better Auth dan verifikasi hash scrypt lama untuk migrasi lalu rehash saat login.
 - Script: `npm run dev`, `build`, `lint`, `test` (`tsx --test --test-concurrency=1`), `hash-password`, `db:generate`, `db:migrate`, `db:deploy`, `db:seed`.

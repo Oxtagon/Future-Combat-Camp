@@ -1,11 +1,21 @@
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** Q10: QR absensi dan QR visit berlaku 15 menit. */
 export const QR_TTL_MS = 15 * 60 * 1000;
 
-export function generateQrToken(prefix: "ATT" | "VIS"): string {
-  return `${prefix}-${randomBytes(18).toString("base64url")}`;
+const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+/** Format kode QR: FCC-ddmmyy-xxxx. */
+export function generateQrToken(now = new Date()): string {
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const yy = String(now.getFullYear() % 100).padStart(2, "0");
+  let suffix = "";
+  for (let i = 0; i < 4; i += 1) {
+    suffix += TOKEN_ALPHABET[randomInt(TOKEN_ALPHABET.length)];
+  }
+  return `FCC-${dd}${mm}${yy}-${suffix}`;
 }
 
 /** Tandai QR Pending yang lewat masa berlaku sebagai Expired dan lepas kuotanya. */

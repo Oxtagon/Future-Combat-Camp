@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CalendarDays, ClipboardList } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { CalendarDays, ClipboardList, Eye, Flame, SlidersHorizontal } from "lucide-react";
+import gsap from "gsap";
+import { AnimatedDropdown } from "@/components/ui/animated-dropdown";
 import { UserPageShell, UserTopBar } from "@/components/fcc/user/user-shell";
 import { UserHistorySkeleton } from "@/components/fcc/user/user-page-skeletons";
 import { UserEmptyState, UserPageError } from "@/components/fcc/user/user-states";
 import {
-  CellToCardCalendarExpansion,
-  type CellToCardCalendarEvent,
-  type CellToCardLegendItem,
-} from "@/components/ui/cell-to-card-calendar-expansion";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { apiGet } from "@/lib/dashboard-client";
-import { parseIsoDate } from "@/lib/date";
+import { formatDateLongId, MONTH_LONG, parseIsoDate } from "@/lib/date";
 import {
   apiDateOnly,
   approvalStatusView,
@@ -19,7 +28,6 @@ import {
   buildSubmissionHistory,
   formatDateTimeId,
   formatTimeRange,
-  type CalendarEventStatus,
   type MemberAttendanceRecord,
   type MemberLeaveRequest,
   type MemberPrivateTraining,
@@ -53,11 +61,12 @@ const filters: { id: AttendanceFilter; label: string }[] = [
   { id: "absent", label: "Tidak hadir" },
 ];
 
-const attendanceLegend: CellToCardLegendItem[] = [
-  { label: "Hadir", tone: "present" },
-  { label: "Tidak hadir", tone: "absent" },
-  { label: "Menunggu", tone: "not-started" },
-];
+const attendanceStatusTone: Record<MemberAttendanceRecord["status"], string> = {
+  APPROVED: "bg-[#e9f9ef] text-[#176d3f]",
+  PENDING: "bg-[#fff5dc] text-[#7a5b00]",
+  REJECTED: "bg-[#fff1f2] text-[#b52835]",
+  EXPIRED: "bg-[#f1f4f9] text-[#5d6b85]",
+};
 
 function matchesFilter(record: MemberAttendanceRecord, filter: AttendanceFilter) {
   if (filter === "all") return true;
@@ -74,75 +83,230 @@ function monthKeyFromRecord(record: MemberAttendanceRecord) {
   return date ? monthKeyFromDate(date) : null;
 }
 
-function buildAttendanceEvents(
-  records: MemberAttendanceRecord[],
-  year: number,
-  month: number,
-): CellToCardCalendarEvent[] {
-  const drafts = new Map<
-    number,
-    {
-      titles: string[];
-      descriptions: string[];
-      badges: string[];
-      statuses: CalendarEventStatus[];
-    }
-  >();
+function attendanceDetail(record: MemberAttendanceRecord) {
+  const adminName = record.admin?.name;
+  if (record.status === "APPROVED") {
+    return `Disetujui${adminName ? ` oleh ${adminName}` : " admin"}`;
+  }
+  if (record.status === "PENDING") return "Menunggu verifikasi admin";
+  if (record.status === "REJECTED") {
+    return `Ditolak${adminName ? ` oleh ${adminName}` : " admin"}`;
+  }
+  return "QR kedaluwarsa sebelum diverifikasi";
+}
 
-  for (const record of records) {
-    const sessionDate = parseIsoDate(apiDateOnly(record.session.date));
-    if (
-      !sessionDate ||
-      sessionDate.getFullYear() !== year ||
-      sessionDate.getMonth() !== month
-    ) {
-      continue;
-    }
+function DetailRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-3">
+      <span className="shrink-0 text-xs text-[#73809c]">{label}</span>
+      <span className="min-w-0 break-words text-right text-sm font-semibold text-[#101633]">
+        {children}
+      </span>
+    </div>
+  );
+}
 
-    const day = sessionDate.getDate();
-    const view = attendanceStatusView(record.status);
-    const adminName = record.admin?.name;
-    const detail =
-      record.status === "APPROVED"
-        ? `Disetujui${adminName ? ` oleh ${adminName}` : " admin"}`
-        : record.status === "PENDING"
-          ? "Menunggu verifikasi admin"
-          : record.status === "REJECTED"
-            ? `Ditolak${adminName ? ` oleh ${adminName}` : " admin"}`
-            : "QR kedaluwarsa sebelum diverifikasi";
-    const draft = drafts.get(day) ?? {
-      titles: [],
-      descriptions: [],
-      badges: [],
-      statuses: [],
+function AttendanceDetailDrawer({
+  record,
+  onClose,
+}: {
+  record: MemberAttendanceRecord;
+  onClose: () => void;
+}) {
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
+  const contentRef = useCallback(
+    (node: HTMLDivElement | null) => setContentEl(node),
+    [],
+  );
+
+  useEffect(() => {
+    if (!contentEl) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = gsap.context(() => {
+      const timeline = gsap.timeline({ defaults: { ease: "power2.out" } });
+      timeline
+        .fromTo(
+          "[data-detail-handle]",
+          { y: 10, scaleX: 0.6, autoAlpha: 0 },
+          { y: 0, scaleX: 1, autoAlpha: 1, duration: 0.3 },
+        )
+        .fromTo(
+          "[data-detail-body]",
+          { y: 22, autoAlpha: 0 },
+          { y: 0, autoAlpha: 1, duration: 0.42, ease: "power2.inOut" },
+          "-=0.16",
+        );
+    }, contentEl);
+
+    return () => ctx.revert();
+  }, [contentEl]);
+
+  useEffect(() => {
+    if (!contentEl) return;
+    const sheet = contentEl.closest<HTMLElement>('[data-slot="sheet-content"]');
+    const handle = contentEl.querySelector<HTMLElement>(
+      "[data-detail-handle]",
+    );
+    if (!sheet || !handle) return;
+
+    let startY: number | null = null;
+    let dragY = 0;
+    let timer: number | undefined;
+
+    const reset = () => {
+      sheet.style.transition = "";
+      sheet.style.transform = "";
     };
-    draft.titles.push(
-      `${record.session.class.jenis} · ${formatTimeRange(record.session.startTime, record.session.endTime)}`,
-    );
-    draft.descriptions.push(
-      `${detail} · Dicatat ${formatDateTimeId(record.waktu)}`,
-    );
-    draft.badges.push(view.label);
-    draft.statuses.push(view.eventStatus);
-    drafts.set(day, draft);
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      startY = event.touches[0].clientY;
+      dragY = 0;
+      sheet.style.transition = "none";
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (startY === null || event.touches.length !== 1) return;
+      if (event.cancelable) event.preventDefault();
+      dragY = Math.max(0, event.touches[0].clientY - startY);
+      sheet.style.transform = `translateY(${dragY}px)`;
+    };
+
+    const onTouchEnd = () => {
+      if (startY === null) return;
+      startY = null;
+      if (dragY > 90) {
+        sheet.style.transition = "transform 200ms cubic-bezier(0.4, 0, 1, 1)";
+        sheet.style.transform = `translateY(${sheet.offsetHeight + 24}px)`;
+        timer = window.setTimeout(() => {
+          onClose();
+          reset();
+        }, 190);
+      } else {
+        sheet.style.transition = "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)";
+        sheet.style.transform = "translateY(0px)";
+        timer = window.setTimeout(reset, 210);
+      }
+    };
+
+    handle.addEventListener("touchstart", onTouchStart, { passive: true });
+    handle.addEventListener("touchmove", onTouchMove, { passive: false });
+    handle.addEventListener("touchend", onTouchEnd);
+    handle.addEventListener("touchcancel", onTouchEnd);
+
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      handle.removeEventListener("touchstart", onTouchStart);
+      handle.removeEventListener("touchmove", onTouchMove);
+      handle.removeEventListener("touchend", onTouchEnd);
+      handle.removeEventListener("touchcancel", onTouchEnd);
+      reset();
+    };
+  }, [contentEl, record, onClose]);
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        data-lenis-prevent=""
+        className="mx-auto max-h-[calc(100svh-1rem)] max-w-[480px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[2.5rem] border-0 bg-white px-5 pb-8 pt-4 text-[#101633] shadow-[0_-20px_60px_rgba(8,18,74,0.24)]"
+      >
+        <div ref={contentRef}>
+          <SheetHeader className="gap-0 p-0">
+            <div
+              data-detail-handle
+              className="mx-auto h-1.5 w-12 shrink-0 rounded-full bg-[#c8d4e8]"
+            />
+            <div className="mt-4">
+              <SheetTitle className="text-xl font-extrabold tracking-tight text-[#101633]">
+                Detail absensi
+              </SheetTitle>
+              <SheetDescription className="mt-1 text-sm text-[#6d7994]">
+                {record.session.class.jenis} ·{" "}
+                {formatTimeRange(
+                  record.session.startTime,
+                  record.session.endTime,
+                )}
+              </SheetDescription>
+            </div>
+          </SheetHeader>
+
+          <div
+            data-detail-body
+            className="mt-4 divide-y divide-[#eef2fa] rounded-[1.4rem] border border-[#dfe7f5] px-4"
+          >
+            <DetailRow label="Status">
+              <span
+                className={cn(
+                  "inline-block rounded-full px-3 py-1 text-xs font-bold",
+                  attendanceStatusTone[record.status],
+                )}
+              >
+                {attendanceStatusView(record.status).label}
+              </span>
+            </DetailRow>
+            <DetailRow label="Tanggal">
+              {formatDateLongId(apiDateOnly(record.session.date))}
+            </DetailRow>
+            <DetailRow label="Jam">
+              {formatTimeRange(record.session.startTime, record.session.endTime)}
+            </DetailRow>
+            <DetailRow label="Kode QR">
+              <span className="font-mono">{record.qrToken?.token ?? "-"}</span>
+            </DetailRow>
+            <DetailRow label="Dicatat">
+              {formatDateTimeId(record.waktu)}
+            </DetailRow>
+            <DetailRow label="Keterangan">
+              {attendanceDetail(record)}
+            </DetailRow>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function groupAttendanceRecords(records: MemberAttendanceRecord[]) {
+  const sorted = [...records].sort((left, right) => {
+    const leftKey = `${apiDateOnly(left.session.date)} ${left.session.startTime}`;
+    const rightKey = `${apiDateOnly(right.session.date)} ${right.session.startTime}`;
+    return rightKey.localeCompare(leftKey) || right.waktu.localeCompare(left.waktu);
+  });
+  const groups: {
+    key: string;
+    label: string;
+    records: MemberAttendanceRecord[];
+  }[] = [];
+
+  for (const record of sorted) {
+    const date = parseIsoDate(apiDateOnly(record.session.date));
+    const key = date ? `${date.getFullYear()}-${date.getMonth()}` : "unknown";
+    const label = date
+      ? `${MONTH_LONG[date.getMonth()]} ${date.getFullYear()}`
+      : "Lainnya";
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.records.push(record);
+    } else {
+      groups.push({ key, label, records: [record] });
+    }
   }
 
-  return Array.from(drafts.entries())
-    .sort(([left], [right]) => left - right)
-    .map(([date, draft]) => {
-      const status: CalendarEventStatus = draft.statuses.includes("present")
-        ? "present"
-        : draft.statuses.includes("absent")
-          ? "absent"
-          : "not-started";
-      return {
-        date,
-        title: Array.from(new Set(draft.titles)).join(" + "),
-        description: Array.from(new Set(draft.descriptions)).join(" · "),
-        badge: Array.from(new Set(draft.badges)).join(" · "),
-        status,
-      };
-    });
+  return groups;
 }
 
 export default function UserHistoryPage() {
@@ -154,7 +318,9 @@ export default function UserHistoryPage() {
   const [privateTrainings, setPrivateTrainings] =
     useState<MemberPrivateTraining[] | null>(null);
   const [now, setNow] = useState<Date | null>(null);
-  const [calendarKey, setCalendarKey] = useState<number | null>(null);
+  const [detailRecord, setDetailRecord] = useState<MemberAttendanceRecord | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -176,7 +342,6 @@ export default function UserHistoryPage() {
         setRenewals(renewalRows);
         setPrivateTrainings(trainingRows);
         setNow(loadedAt);
-        setCalendarKey(monthKeyFromDate(loadedAt));
       })
       .catch((loadError: unknown) => {
         if (cancelled) return;
@@ -246,31 +411,7 @@ export default function UserHistoryPage() {
     (record) => record.status === "REJECTED" || record.status === "EXPIRED",
   ).length;
 
-  const monthOptions = Array.from(
-    new Set([
-      currentMonthKey,
-      ...records
-        .map(monthKeyFromRecord)
-        .filter((key): key is number => key !== null),
-    ]),
-  ).sort((a, b) => a - b);
-  const activeKey =
-    calendarKey !== null && monthOptions.includes(calendarKey)
-      ? calendarKey
-      : currentMonthKey;
-  const activeIndex = monthOptions.indexOf(activeKey);
-  const activeYear = Math.floor(activeKey / 12);
-  const activeMonth = activeKey % 12;
-  const filteredRecords = records.filter((record) =>
-    matchesFilter(record, filter),
-  );
-  const attendanceEvents = buildAttendanceEvents(
-    filteredRecords,
-    activeYear,
-    activeMonth,
-  );
-  const isCurrentMonth =
-    activeYear === now.getFullYear() && activeMonth === now.getMonth();
+  const attendanceGroups = groupAttendanceRecords(records);
 
   return (
     <UserPageShell>
@@ -395,29 +536,6 @@ export default function UserHistoryPage() {
           )
         ) : (
           <>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {filters.map((option) => {
-                const active = filter === option.id;
-
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setFilter(option.id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors",
-                      active
-                        ? "border-[#2046e9] bg-[#2046e9] text-white shadow-[0_8px_18px_rgba(32,70,233,0.22)]"
-                        : "border-[#dce4f4] bg-white text-[#33405e] hover:bg-[#f8faff]",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-
             {records.length === 0 ? (
               <UserEmptyState
                 className="mt-5"
@@ -425,47 +543,118 @@ export default function UserHistoryPage() {
                 title="Belum ada riwayat absensi"
                 description="Riwayat akan muncul setelah kamu membuat QR absensi dan diverifikasi admin."
               />
-            ) : filteredRecords.length === 0 ? (
-              <UserEmptyState
-                className="mt-5"
-                icon={<CalendarDays className="size-5" />}
-                title="Tidak ada absensi untuk filter ini"
-                description="Pilih filter lain untuk melihat riwayat absensi lainnya."
-              />
             ) : (
-              <>
-                <CellToCardCalendarExpansion
-                  year={activeYear}
-                  month={activeMonth}
-                  today={isCurrentMonth ? now.getDate() : undefined}
-                  events={attendanceEvents}
-                  eyebrow="Riwayat absensi"
-                  legend={attendanceLegend}
-                  legendPosition="bottom"
-                  onPreviousMonth={() => {
-                    const previous = monthOptions[activeIndex - 1];
-                    if (previous !== undefined) setCalendarKey(previous);
-                  }}
-                  onNextMonth={() => {
-                    const next = monthOptions[activeIndex + 1];
-                    if (next !== undefined) setCalendarKey(next);
-                  }}
-                  previousMonthDisabled={activeIndex <= 0}
-                  nextMonthDisabled={
-                    activeIndex < 0 || activeIndex >= monthOptions.length - 1
-                  }
-                  className="mt-5"
-                />
-                {attendanceEvents.length === 0 ? (
-                  <p className="mt-3 text-center text-sm text-[#6d7994]">
-                    Belum ada absensi pada bulan ini.
-                  </p>
-                ) : null}
-              </>
+              <div className="mt-5 space-y-5">
+                {attendanceGroups.map((group) => {
+                  const groupRecords = group.records.filter((record) =>
+                    matchesFilter(record, filter),
+                  );
+
+                  return (
+                  <section key={group.key} aria-label={group.label}>
+                    <div className="relative z-20 flex items-center justify-between gap-2 px-1">
+                      <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#73809c]">
+                        {group.label}
+                      </h2>
+                      <AnimatedDropdown
+                        value={filter}
+                        options={filters.map((option) => ({
+                          value: option.id,
+                          label: option.label,
+                        }))}
+                        placeholder="Filter"
+                        onChange={(value) =>
+                          setFilter(value as AttendanceFilter)
+                        }
+                        leadingIcon={SlidersHorizontal}
+                        iconOnly
+                        ariaLabel="Filter riwayat absensi"
+                        triggerClassName={cn(
+                          "h-8 w-8 border bg-white shadow-none transition-colors",
+                          filter === "all"
+                            ? "border-[#dfe7f5]"
+                            : "border-[#2046e9] ring-2 ring-[#2046e9]/15",
+                        )}
+                        menuClassName="left-auto right-0"
+                      />
+                    </div>
+                    {groupRecords.length === 0 ? (
+                      <p className="mt-2 rounded-[1.4rem] border border-dashed border-[#dfe7f5] px-4 py-5 text-center text-xs text-[#7d88a0]">
+                        Tidak ada absensi untuk filter ini.
+                      </p>
+                    ) : (
+                      <div className="mt-2 space-y-2.5">
+                      {groupRecords.map((record) => {
+                        const statusView = attendanceStatusView(record.status);
+                        const dateLabel = formatDateLongId(
+                          apiDateOnly(record.session.date),
+                        );
+
+                        return (
+                          <article
+                            key={record.id}
+                            className="rounded-[1.4rem] border border-[#dfe7f5] bg-white p-4"
+                          >
+                            <div className="flex items-start gap-3">
+                              <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-[#eef3ff] text-[#2046e9]">
+                                <Flame className="size-5" strokeWidth={2} />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="min-w-0 truncate text-sm font-extrabold">
+                                    {record.session.class.jenis} ·{" "}
+                                    {formatTimeRange(
+                                      record.session.startTime,
+                                      record.session.endTime,
+                                    )}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailRecord(record)}
+                                    aria-label={`Lihat detail absensi ${record.session.class.jenis} ${dateLabel}`}
+                                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#f5f7ff] text-[#2046e9] transition-colors hover:bg-[#e4ecff]"
+                                  >
+                                    <Eye className="size-4" />
+                                  </button>
+                                </div>
+                                <p className="mt-0.5 text-xs text-[#73809c]">
+                                  {dateLabel}
+                                </p>
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={cn(
+                                      "rounded-full px-3 py-1 text-xs font-bold",
+                                      attendanceStatusTone[record.status],
+                                    )}
+                                  >
+                                    {statusView.label}
+                                  </span>
+                                  <span className="text-[11px] text-[#7d88a0]">
+                                    Dicatat {formatDateTimeId(record.waktu)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                      </div>
+                    )}
+                  </section>
+                  );
+                })}
+              </div>
             )}
           </>
         )}
       </section>
+
+      {detailRecord ? (
+        <AttendanceDetailDrawer
+          record={detailRecord}
+          onClose={() => setDetailRecord(null)}
+        />
+      ) : null}
     </UserPageShell>
   );
 }
