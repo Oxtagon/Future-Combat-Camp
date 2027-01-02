@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { AuthAccount } from "@/lib/auth/accounts";
 import {
   isAdminRole,
+  isCoachRole,
   isMemberRole,
   isSuperAdminRole,
 } from "@/lib/auth/roles";
@@ -76,6 +77,22 @@ export async function requireMember(request: NextRequest): Promise<AuthAccount &
     throw new ApiError(401, "Sesi tidak valid. Silakan login kembali.");
   }
   return { ...account, memberId: account.memberId };
+}
+
+export async function requireCoach(
+  request: NextRequest,
+): Promise<AuthAccount & { coachId: string }> {
+  const account = await getSessionAccountFromRequest(request);
+  if (!account) {
+    throw new ApiError(401, "Silakan login terlebih dahulu.");
+  }
+  if (!isCoachRole(account.role)) {
+    throw new ApiError(403, "Akses hanya untuk Coach.");
+  }
+  if (!account.coachId) {
+    throw new ApiError(401, "Sesi tidak valid. Silakan login kembali.");
+  }
+  return { ...account, coachId: account.coachId };
 }
 
 export function queryParam(request: NextRequest, name: string): string | null {

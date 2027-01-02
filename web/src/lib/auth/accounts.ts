@@ -4,7 +4,7 @@ import {
   type AuthRole,
 } from "./roles";
 
-export type AuthAccountKind = "admin" | "member";
+export type AuthAccountKind = "admin" | "member" | "coach";
 
 export type AuthAccount = {
   id: string;
@@ -15,6 +15,7 @@ export type AuthAccount = {
   role: AuthRole;
   active: boolean;
   memberId?: string;
+  coachId?: string;
   pendingVerification?: boolean;
 };
 
@@ -32,6 +33,8 @@ export type AuthUserRecord = {
   status: string;
   memberId: string | null;
   member: { name: string; status: string } | null;
+  coachId?: string | null;
+  coach?: { name: string; active: boolean } | null;
 };
 
 export function mapUserToAuthAccount(
@@ -59,6 +62,25 @@ export function mapUserToAuthAccount(
       active,
       ...(user.memberId ? { memberId: user.memberId } : {}),
       ...(pendingVerification ? { pendingVerification: true } : {}),
+    };
+  }
+
+  if (role === "Coach") {
+    const active = isAccountActive({
+      role: user.role,
+      status: user.status,
+      coach: user.coach,
+    });
+
+    return {
+      id: user.id,
+      kind: "coach",
+      name: user.coach?.name ?? user.name,
+      email: user.email,
+      username: user.username,
+      role,
+      active,
+      ...(user.coachId ? { coachId: user.coachId } : {}),
     };
   }
 

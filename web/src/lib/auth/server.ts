@@ -12,6 +12,8 @@ const ACCOUNT_SELECT = {
   status: true,
   memberId: true,
   member: { select: { name: true, status: true } },
+  coachId: true,
+  coach: { select: { name: true, active: true } },
 } as const;
 
 export async function getSessionAccountFromRequest(

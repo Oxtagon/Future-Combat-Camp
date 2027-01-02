@@ -19,18 +19,27 @@ async function seed() {
     });
   }
 
-  for (const name of ["Coach Boxing", "Coach Muay Thai"]) {
-    await prisma.coach.upsert({
-      where: { name },
-      update: { active: true },
-      create: { name, active: true },
-    });
-  }
-
   const classes = await prisma.class.findMany({
     where: { jenis: { in: ["Boxing", "Muay Thai"] }, status: "ACTIVE" },
     select: { id: true, jenis: true },
   });
+
+  const coachSeeds = [
+    ["Coach Boxing", "Boxing"],
+    ["Coach Muay Thai", "Muay Thai"],
+  ] as const;
+  for (const [name, jenis] of coachSeeds) {
+    const classId = classes.find((item) => item.jenis === jenis)?.id;
+    const coach = await prisma.coach.upsert({
+      where: { name },
+      update: { active: true },
+      create: { name, active: true, ...(classId ? { classId } : {}) },
+    });
+    if (classId && !coach.classId) {
+      await prisma.coach.update({ where: { id: coach.id }, data: { classId } });
+    }
+  }
+
   const classDays: Record<string, number[]> = {
     Boxing: [2, 4, 6],
     "Muay Thai": [1, 3, 5],

@@ -5,7 +5,7 @@ import {
   type AuthAccount,
 } from "./accounts";
 
-export type AuditActorType = "ADMIN" | "MEMBER" | "SYSTEM";
+export type AuditActorType = "ADMIN" | "MEMBER" | "COACH" | "SYSTEM";
 
 export type AuditLogInput = {
   actorType: AuditActorType;

@@ -78,7 +78,24 @@ enum ScheduleChangeType {
 enum AuditActorType {
   ADMIN
   MEMBER
+  COACH
   SYSTEM
+}
+
+enum CoachAttendanceStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CoachAttendanceMethod {
+  GPS
+  MANUAL
+}
+
+enum CoachPayoutType {
+  PER_SESSION
+  MONTHLY
 }
 
 enum CalloutType {
@@ -144,6 +161,8 @@ model User {
   displayUsername String?
   memberId        String?  @unique
   member          Member?  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  coachId         String?  @unique
+  coach           Coach?   @relation(fields: [coachId], references: [id], onDelete: SetNull)
 
   sessions         AuthSession[]
   accounts         Account[]
@@ -154,6 +173,9 @@ model User {
   scheduleChanges  ScheduleChange[] @relation("ScheduleChangeAdmin")
   expenses         Expense[]        @relation("ExpenseAdmin")
   calloutsVerified Callout[]        @relation("CalloutAdmin")
+  coachAttendancesVerified CoachAttendance[] @relation("CoachAttendanceVerifiedBy")
+  coachPayouts     CoachPayout[]    @relation("CoachPayoutAdmin")
+  coachSettingsUpdated CoachSetting[] @relation("CoachSettingUpdatedBy")
 }
 
 model AuthSession {
@@ -325,6 +347,7 @@ model Class {
   sessions        Session[]
   renewals        Renewal[]
   privateTrainings PrivateTraining[]
+  coaches         Coach[]
 }
 
 model Session {
@@ -337,9 +360,10 @@ model Session {
   capacity           Int             @default(20)
   status             SessionStatus   @default(SCHEDULED)
   attendances        Attendance[]
-  leaveRequests      LeaveRequest[]
+  leaveRequests     LeaveRequest[]
   scheduleChanges    ScheduleChange[] @relation("ScheduleChangeOriginal")
   replacementChanges ScheduleChange[] @relation("ScheduleChangeReplacement")
+  coachAttendances   CoachAttendance[]
 
   @@index([classId, date])
 }
@@ -399,6 +423,7 @@ model Expense {
   proof       String?
   adminId     String
   admin       User      @relation("ExpenseAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  coachPayout CoachPayout?
 
   @@index([date])
 }
@@ -406,9 +431,88 @@ model Expense {
 model Coach {
   id        String    @id @default(cuid())
   name      String    @unique
+  classId   String?
+  class     Class?    @relation(fields: [classId], references: [id], onDelete: Restrict)
   active    Boolean   @default(true)
   createdAt DateTime  @default(now())
   callouts  Callout[]
+  account   User?
+  attendances CoachAttendance[]
+  payouts   CoachPayout[]
+
+  @@index([classId])
+}
+
+model CoachSetting {
+  id                   String   @id @default("default")
+  campLatitude         Float?
+  campLongitude        Float?
+  tariffPerParticipant Int      @default(0)
+  updatedById          String?
+  updatedBy            User?    @relation("CoachSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt            DateTime @updatedAt
+}
+
+model CoachAttendance {
+  id                String                @id @default(cuid())
+  coachId           String
+  coach             Coach                 @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  sessionId         String
+  session           Session               @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  status            CoachAttendanceStatus @default(PENDING)
+  method            CoachAttendanceMethod @default(GPS)
+  latitude          Float?
+  longitude         Float?
+  accuracyMeters    Float?
+  distanceMeters    Float?
+  note              String?
+  checkedInAt       DateTime              @default(now())
+  verifiedById      String?
+  verifiedBy        User?                 @relation("CoachAttendanceVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedAt        DateTime?
+  rejectionReason   String?
+  participantCount  Int?
+  tariffPerParticipant Int?
+  feeAmount         Int?
+  payoutItem        CoachPayoutItem?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@unique([coachId, sessionId])
+  @@index([sessionId, status])
+  @@index([status])
+  @@index([coachId])
+}
+
+model CoachPayout {
+  id          String              @id @default(cuid())
+  coachId     String
+  coach       Coach               @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  type        CoachPayoutType     @default(PER_SESSION)
+  periodStart DateTime?           @db.Date
+  periodEnd   DateTime?           @db.Date
+  amount      Int
+  note        String?
+  adminId     String
+  admin       User                @relation("CoachPayoutAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  expenseId   String?             @unique
+  expense     Expense?            @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  paidAt      DateTime            @default(now())
+  createdAt   DateTime            @default(now())
+  items       CoachPayoutItem[]
+
+  @@index([coachId, paidAt])
+}
+
+model CoachPayoutItem {
+  id                String          @id @default(cuid())
+  payoutId          String
+  payout            CoachPayout     @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  coachAttendanceId String          @unique
+  coachAttendance   CoachAttendance @relation(fields: [coachAttendanceId], references: [id], onDelete: Restrict)
+  amount            Int
+
+  @@index([payoutId])
 }
 
 model Callout {

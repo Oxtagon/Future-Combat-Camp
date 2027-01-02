@@ -21,6 +21,8 @@ const AUTH_USER_SELECT = {
   status: true,
   memberId: true,
   member: { select: { name: true, status: true } },
+  coachId: true,
+  coach: { select: { name: true, active: true } },
   accounts: {
     where: { providerId: "credential" },
     select: { id: true, password: true },
@@ -140,7 +142,12 @@ export async function POST(request: Request) {
       {
         ok: true,
         role: account.role,
-        redirectTo: account.kind === "admin" ? "/dashboard" : "/user",
+        redirectTo:
+          account.kind === "admin"
+            ? "/dashboard"
+            : account.kind === "coach"
+              ? "/coach"
+              : "/user",
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -158,10 +165,21 @@ export async function POST(request: Request) {
       }
     }
 
+    const actorType =
+      account.kind === "admin"
+        ? "ADMIN"
+        : account.kind === "coach"
+          ? "COACH"
+          : "MEMBER";
     await tryRecordAuditLog({
-      actorType: account.kind === "admin" ? "ADMIN" : "MEMBER",
+      actorType,
       actorId: account.id,
-      activity: account.kind === "admin" ? "ADMIN_LOGIN" : "MEMBER_LOGIN",
+      activity:
+        account.kind === "admin"
+          ? "ADMIN_LOGIN"
+          : account.kind === "coach"
+            ? "COACH_LOGIN"
+            : "MEMBER_LOGIN",
       object: `User:${account.id}`,
       after: accountAuditSnapshot(account),
     });

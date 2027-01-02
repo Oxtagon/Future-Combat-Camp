@@ -4,18 +4,19 @@
 
 ## 1. Ringkasan
 
-Aplikasi web responsif untuk camp **Boxing** dan **Muay Thai**: pendaftaran member, visit, absensi dengan QR/barcode yang diverifikasi Admin, kuota kelas, masa aktif membership, pengajuan perpanjangan, Private Training, perubahan jadwal kelas, dan pencatatan keuangan.
+Aplikasi web responsif untuk camp **Boxing** dan **Muay Thai**: pendaftaran member, visit, absensi member dengan QR/barcode yang diverifikasi Admin, absensi coach berbasis lokasi dengan pembayaran fee otomatis, kuota kelas, masa aktif membership, pengajuan perpanjangan, Private Training, perubahan jadwal kelas, dan pencatatan keuangan.
 
-Halaman awal punya dua tombol:
+Halaman login menyediakan tombol **Lanjut sebagai Member**, **Login Admin** (di tengah), dan **Lanjut sebagai Visitor**:
 
 - **Member** → pilihan **Absen** atau **Daftar**.
+- **Login Admin** → login Admin/Super Admin (halaman login yang sama, role terdeteksi otomatis).
 - **Visit** → isi formulir, dapat QR/barcode, tunjukkan ke Admin.
 
 ## 2. Di Luar Cakupan
 
-Payment gateway/pembayaran online, aplikasi native, payroll, inventaris, leaderboard, integrasi pintu/turnstile.
+Payment gateway/pembayaran online, aplikasi native, inventaris, leaderboard, integrasi pintu/turnstile. **Ditetapkan 2027-01-02:** absensi coach dan pembayaran fee coach 60% per sesi masuk cakupan (bagian 4.9); payroll lain di luar itu (gaji tetap, pajak, slip gaji) tetap di luar cakupan.
 
-**Ditetapkan 2026-12-18:** tarif membership Pelajar Rp 250.000/bulan dan Dewasa (kategori Umum) Rp 350.000/bulan; paket perpanjangan member disaring sesuai kategori dan total dihitung otomatis (durasi × tarif bulanan; Q18/QD67). **Ditunda:** tarif Visit dan Private Training (perhitungan otomatis, snapshot tarif, pengaturan tarif); nominal transaksi Visit/Private Training diisi Admin sampai ada keputusan (Q18/Q19).
+**Ditetapkan 2026-12-18:** tarif membership Pelajar Rp 250.000/bulan dan Dewasa (kategori Umum) Rp 350.000/bulan; paket perpanjangan member disaring sesuai kategori dan total dihitung otomatis (durasi × tarif bulanan; Q18/QD67). **Ditunda:** tarif Visit dan Private Training (perhitungan otomatis, snapshot tarif, pengaturan tarif); nominal transaksi Visit/Private Training diisi Admin sampai ada keputusan (Q18/Q19). Tarif per peserta untuk fee coach diatur Super Admin di menu Pelatih dengan default 0 (QD154).
 
 ## 3. Peran
 
@@ -23,8 +24,9 @@ Payment gateway/pembayaran online, aplikasi native, payroll, inventaris, leaderb
 | --- | --- |
 | Calon member / Pengunjung | Halaman publik: daftar, isi form visit, lihat status pendaftaran |
 | Member | Login email/username + password (Q9); ajukan absensi dan lihat statusnya; ajukan perpanjangan (bayar tunai di camp) dan Private Training; lihat jadwal, perubahan jadwal, dan notifikasi in-app |
-| Admin | Login; verifikasi QR, setujui pendaftaran dan pembayaran, buat member baru, tandai sesi LIBUR/Pindah Jadwal, kelola data, catat keuangan, pusat verifikasi seluruh pengajuan |
-| Super Admin | Semua hak Admin + akun, role, audit log |
+| Coach | Login email/username + password; absen sesi kelasnya dengan validasi radius 50 m dari lokasi camp; lihat jadwal, riwayat absensi, dan estimasi fee; hanya mengakses data miliknya sendiri |
+| Admin | Login; verifikasi QR, setujui pendaftaran dan pembayaran, buat member baru, tandai sesi LIBUR/Pindah Jadwal, kelola data, catat keuangan, pusat verifikasi seluruh pengajuan, verifikasi absensi coach, override manual, dan tandai fee coach dibayar |
+| Super Admin | Semua hak Admin + akun, role, audit log, kelola akun coach, lokasi camp, dan tarif per peserta coach |
 
 ## 4. Alur (Frontend dan Backend)
 
@@ -67,7 +69,8 @@ Visit hanya dihitung selesai dan masuk pemasukan jika data valid dan pembayaran 
 | --- | --- | --- | --- |
 | Login | Halaman login, layout dashboard | Autentikasi, role, kontrol akses | 3 / 6 |
 | Ringkasan | Dashboard | Ringkasan dan rekap absensi | 3 / 10 |
-| Kelola data | Member, membership, visit, sesi, rekap absensi dan koreksi | API terkait (lihat 4.1 sampai 4.3) | 4 / 8, 9 |
+| Kelola data | Member, membership, visit, sesi, rekap absensi dan koreksi | API terkait (lihat 4.1 sampai 4.6) | 4 / 8, 9 |
+| Pelatih | Menu Pelatih: kelola akun coach, lokasi camp, tarif per peserta, verifikasi absensi coach, rekap fee, tandai dibayar | API pengaturan coach, absensi coach, dan pembayaran fee | 14 / 11, 12 |
 | Keuangan | Pengeluaran, rekap pemasukan, cashflow, riwayat transaksi | API pengeluaran dan cashflow | 5 / 10 |
 
 Setiap persetujuan menyimpan siapa Admin-nya dan kapan.
@@ -112,9 +115,22 @@ Aturan biaya, kuota, dan pembatalan Private Training menunggu Q19.
 
 Aturan kuota dan absensi pada sesi asli yang LIBUR/PINDAH JADWAL menunggu Q20.
 
+### 4.9 Absensi dan pembayaran Coach
+
+| Langkah | Frontend (halaman) | Backend (API/proses) | Fase FE / BE |
+| --- | --- | --- | --- |
+| 1. Super Admin membuat/mengelola akun coach, mengatur lokasi camp, dan tarif per peserta per sesi | Menu Pelatih di dashboard (khusus pengaturan: Super Admin) | Validasi server; simpan akun role `COACH` terhubung ke `Coach`, pengaturan lokasi & tarif | 14 / 11 |
+| 2. Coach login dan diarahkan ke halaman coach bertema user | `/coach` (Beranda, Jadwal, Riwayat, Profil) | Auth role `COACH`; guard `/coach*`; redirect sesuai role | 13 / 11 |
+| 3. Coach memilih sesi kelasnya dan menekan **Absen** dalam rentang 60 menit sebelum sesi hingga sesi selesai; browser mengirim lokasi | Halaman coach menampilkan jarak ke camp dan status tombol | Validasi server jarak ≤ 50 m dari lokasi camp, jendela waktu, satu coach per sesi (absen pertama mengunci sesi), simpan absensi berstatus **Pending** | 13 / 12 |
+| 4. Admin/Super Admin memverifikasi atau menolak absensi coach; dapat mencatat kehadiran manual dengan alasan | Halaman Pelatih di dashboard | Setujui/tolak, override manual, simpan admin/waktu/alasan, audit log | 14 / 12 |
+| 5. Sistem menghitung fee coach: 60% × jumlah peserta APPROVED × tarif per peserta | Rekap fee per sesi dan bulanan di dashboard; estimasi fee di halaman coach | Hitung peserta (member APPROVED + visit APPROVED, group dihitung `groupCount`), snapshot tarif dan fee saat verifikasi, hitung ulang sebelum dibayar bila ada koreksi peserta | 14 / 12 |
+| 6. Admin/Super Admin menandai fee dibayar per sesi atau per rekap bulanan coach | Halaman Pelatih di dashboard | Catat pengeluaran kategori `Pelatih` secara idempoten, tandai sesi pada rekap lunas, simpan riwayat pembayaran | 14 / 12 |
+
+Hanya sesi kelas reguler (Boxing/Muay Thai) berstatus `SCHEDULED` milik kelas coach yang dihitung; sesi LIBUR/dibatalkan dan Private Training tidak dihitung.
+
 ## 5. Fitur
 
-Kolom **Fase** merujuk ke `TASKS.md`: Fase 1–5 frontend (data mock), Fase 6–10 backend, Fase 11 pengujian.
+Kolom **Fase** merujuk ke `TASKS.md`: Fase 1–5 frontend (data mock), Fase 6–10 backend, Fase 11–14 absensi coach & pembayaran fee coach, Fase 15 pengujian akhir.
 
 | ID | Fitur | Prioritas | Fase |
 | --- | --- | --- | --- |
@@ -140,6 +156,11 @@ Kolom **Fase** merujuk ke `TASKS.md`: Fase 1–5 frontend (data mock), Fase 6–
 | FR-21 | Pusat verifikasi Admin untuk seluruh pengajuan (pendaftaran, QR absensi, visit belum lunas, perpanjangan, Private Training) | Must | 4, 8 |
 | FR-22 | Login Member (email/username + password) dan pembatasan akses role Member/Admin | Must | 6, 8, 9 |
 | FR-23 | Animasi GSAP pada halaman Member yang interaktif, ringan, dan tidak mengganggu performa/mobile | Must | 4 |
+| FR-24 | Absensi coach per sesi kelasnya dengan validasi radius 50 m dari lokasi camp, jendela waktu 60 menit sebelum sesi hingga selesai, satu coach per sesi | Must | 11, 12, 13 |
+| FR-25 | Akun coach (role `COACH`, satu kelas per coach) dibuat dan dikelola Super Admin dari menu Pelatih; coach login dan diarahkan ke halaman coach | Must | 11, 13, 14 |
+| FR-26 | Menu Pelatih di dashboard: pengaturan lokasi camp & tarif per peserta (Super Admin), verifikasi/override absensi coach, rekap fee 60% per sesi/bulan, tandai dibayar per sesi atau rekap bulanan (pengeluaran kategori Pelatih) | Must | 12, 14 |
+| FR-27 | Halaman coach bertema sama dengan `/user`: Beranda `/coach`, Jadwal `/coach/jadwal`, Riwayat `/coach/riwayat`, Profil `/coach/profil`, termasuk estimasi fee dan tombol absen | Must | 13 |
+| FR-28 | Tombol Login Admin di halaman login di antara tombol Member dan Visitor | Must | 13 |
 
 Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena tarif ditunda. Nomor lain tidak diurutkan ulang agar rujukan di dokumen lain tetap berlaku.
 
@@ -160,6 +181,13 @@ Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena 
 | BR-11 | Private Training: pengajuan member berstatus Pending sampai Admin menyetujui atau menolak dengan alasan; aturan biaya dan kuota menunggu Q19. |
 | BR-12 | Akses role: Member hanya dapat melihat dan mengajukan data miliknya sendiri; endpoint dan halaman Admin menolak role Member, endpoint Member menolak role Admin. |
 | BR-13 | Status pengajuan perpanjangan dan Private Training memakai Pending/Approved/Rejected; perubahan jadwal memakai penanda LIBUR/PINDAH JADWAL. |
+| BR-14 | Akun coach memakai role `COACH` yang terhubung ke satu data `Coach` dan satu kelas; akun dibuat/dinonaktifkan Super Admin. Coach hanya dapat mengakses data absensi, jadwal, dan fee miliknya sendiri. |
+| BR-15 | Absensi coach hanya untuk sesi kelas reguler milik kelas coach, dalam rentang 60 menit sebelum jam mulai hingga sesi selesai. Satu coach hanya satu absensi per sesi; absensi pertama (Pending/Approved) mengunci sesi untuk coach lain (satu coach per sesi). |
+| BR-16 | Absensi coach wajib berada dalam radius 50 meter dari lokasi camp yang diatur Super Admin; jarak divalidasi di server. Di luar radius ditolak, tetapi Admin/Super Admin dapat mencatat kehadiran manual dengan alasan yang tercatat di audit log. Jika tarif belum diatur, coach tetap bisa absen dan fee dihitung 0 dengan peringatan `Tarif belum diatur`. |
+| BR-17 | Fee coach per sesi = 60% × jumlah peserta APPROVED × tarif per peserta per sesi. Peserta = absensi member APPROVED + visit APPROVED pada kelas/tanggal sesi itu (visit group dihitung sejumlah `groupCount`, dipetakan ke slot sesi terdekat). Tarif sama untuk semua kelas, diatur Super Admin, default 0. Snapshot tarif/peserta/fee disimpan saat verifikasi; koreksi peserta sebelum dibayar menghitung ulang fee; setelah dibayar fee terkunci. |
+| BR-18 | Fee coach hanya dibayar untuk absensi berstatus Approved. Pembayaran dapat dilakukan per sesi atau sekaligus per rekap bulanan coach; setiap pembayaran mencatat satu pengeluaran kategori `Pelatih` secara idempoten dan menandai sesi terkait lunas sehingga tidak dapat dibayar ganda. |
+| BR-19 | Halaman coach (`/coach`, `/coach/jadwal`, `/coach/riwayat`, `/coach/profil`) memakai tema yang sama dengan area `/user`. Halaman login menampilkan tombol Login Admin di antara Member dan Visitor. |
+| BR-20 | Sesi LIBUR, dibatalkan, dan Private Training tidak dihitung untuk absensi/fee coach. Sesi pengganti hasil PINDAH_JADWAL yang berstatus `SCHEDULED` dihitung sebagai sesi reguler kelas. |
 
 ## 7. Data
 
@@ -180,9 +208,14 @@ Catatan: nomor FR-13 (pengaturan tarif) dan AC-02 (tampil tarif) dihapus karena 
 | Transaction | tipe (membership/visit), referensi, kategori, nominal (diisi Admin), metode bayar, status, waktu konfirmasi |
 | Expense | tanggal, kategori, deskripsi, nominal, bukti, admin pencatat |
 | Admin User | nama, email/username, password hash, role, status |
+| Coach | nama, kelas, status aktif, akun login (role `COACH`) |
+| Coach Attendance | coach, sesi, status (Pending/Approved/Rejected), waktu absen, metode (GPS/manual), latitude/longitude/accuracy/jarak, catatan override, admin verifikator, waktu verifikasi, snapshot jumlah peserta/tarif/fee |
+| Coach Payout | coach, sesi atau periode rekap bulanan, nominal, admin pembayar, waktu bayar, referensi pengeluaran (`Expense` kategori Pelatih) |
+| Coach Payout Item | relasi pembayaran ke absensi coach/sesi yang dilunasi (unik, mencegah bayar ganda) |
+| Coach Setting | lokasi camp (latitude/longitude), tarif per peserta per sesi, admin pengubah, waktu ubah |
 | Audit Log | aktor, aktivitas, objek, waktu, nilai sebelum/sesudah |
 
-Constraint database: unik untuk absensi (member + sesi) dan token QR.
+Constraint database: unik untuk absensi (member + sesi), token QR, absensi coach per coach+sesi, satu absensi coach Approved/Pending per sesi, dan item pembayaran coach per absensi.
 
 ## 8. Persyaratan Teknis
 
@@ -191,7 +224,9 @@ Constraint database: unik untuk absensi (member + sesi) dan token QR.
 - Validasi di server, bukan hanya di UI.
 - Verifikasi QR dan konfirmasi pembayaran tidak boleh menghasilkan data ganda jika dipanggil dua kali.
 - Pemeriksaan kuota dilakukan di server/database dan aman terhadap permintaan bersamaan.
-- Data pribadi hanya tampil untuk role berwenang; Member hanya mengakses datanya sendiri.
+- Data pribadi hanya tampil untuk role berwenang; Member hanya mengakses datanya sendiri; Coach hanya mengakses data miliknya sendiri; pengaturan akun coach, lokasi camp, dan tarif hanya untuk Super Admin.
+- Validasi radius, jendela waktu absensi coach, kunci satu coach per sesi, perhitungan fee, dan pembayaran dilakukan di server/database serta aman terhadap permintaan bersamaan dan panggilan ganda.
+- Halaman coach memakai tema yang sama dengan area `/user` dan responsif di desktop, tablet, serta ponsel.
 - Notifikasi ke member hanya in-app (halaman status/notifikasi); tanpa WhatsApp/email (Q12).
 - Animasi GSAP pada halaman Member harus ringan, tidak mengganggu performa, menghormati `prefers-reduced-motion`, dan aman di desktop, tablet, serta ponsel.
 - Responsif di desktop, tablet, dan smartphone.
@@ -216,6 +251,10 @@ Constraint database: unik untuk absensi (member + sesi) dan token QR.
 | AC-14 | Member mengajukan Private Training; Admin dapat menyetujui atau menolak dengan alasan. | 8 |
 | AC-15 | Admin dapat membuat member baru; status tetap Pending sampai disetujui dan pembayaran dikonfirmasi. | 8 |
 | AC-16 | Role Member dan Admin dibatasi di endpoint serta halaman; Member hanya mengakses data miliknya sendiri. | 6, 8, 9 |
+| AC-17 | Super Admin dapat membuat akun coach dan mengatur lokasi camp serta tarif per peserta; coach login diarahkan ke `/coach` dan hanya bisa mengakses halaman coach. | 11, 13, 14 |
+| AC-18 | Coach hanya dapat absen dalam radius 50 m dari lokasi camp pada rentang 60 menit sebelum sesi hingga selesai; di luar radius ditolak dan Admin/Super Admin dapat override manual dengan alasan; satu sesi hanya untuk satu coach. | 12, 13 |
+| AC-19 | Fee coach dihitung otomatis 60% × peserta APPROVED × tarif per peserta, tampil di rekap dashboard, dan dapat ditandai dibayar per sesi atau per rekap bulanan sebagai pengeluaran kategori Pelatih tanpa pembayaran ganda. | 12, 14 |
+| AC-20 | Halaman coach (Beranda, Jadwal, Riwayat, Profil) memakai tema yang sama dengan `/user`; halaman login menampilkan tombol Login Admin di tengah antara Member dan Visitor. | 13 |
 
 ## 10. Keputusan Terbuka
 
@@ -246,3 +285,5 @@ Belum diputuskan. Jangan diasumsikan; tanyakan sebelum mengerjakan fase yang ber
 | Q21 | Buat Member oleh Admin: bagaimana kredensial login member dibuat (email + password awal diisi Admin atau undangan)? | 4, 6, 8 |
 
 Catatan: Q2, Q3, Q8 (metode perpanjangan), Q9, dan Q13 sudah dijawab pada 2026-12-17/2026-12-20; lihat `docs/DECISIONS.md`. Q8 masih terbuka untuk aturan pembatalan/refund. Q18 sudah dijawab untuk tarif membership pada 2026-12-18 (Pelajar Rp 250.000/bulan, Dewasa/kategori Umum Rp 350.000/bulan; QD67); tarif Visit dan Private Training tetap ditunda. Q13 dijawab 2026-12-20: login Admin memakai email atau username. Q21 dijawab 2026-12-21: Admin membuat akun Member dengan email/username + password awal yang diisi Admin, password di-hash di server, dan Member bisa login setelah akun aktif. Q6 dijawab 2026-12-21: Visit tidak memakai kuota 20 dan hanya berlaku 1x/kelas. Q7 dijawab 2026-12-21: kuota ditahan saat QR absensi dibuat, dilepas saat ditolak/kedaluwarsa. Q10 dijawab 2026-12-21: masa berlaku QR absensi dan QR visit 15 menit.
+
+Catatan 2027-01-02: keputusan fitur absensi & pembayaran coach sudah dijawab user dan dicatat di `docs/DECISIONS.md` (QD151–QD158); tidak ada pertanyaan terbuka untuk Fase 11–14. Tarif per peserta coach diatur Super Admin (default 0) dan nominalnya tidak ditetapkan di kode.

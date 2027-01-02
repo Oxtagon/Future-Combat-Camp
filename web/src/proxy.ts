@@ -17,11 +17,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login/member", request.url));
   }
   if (access === "forbidden") {
-    const isMemberArea =
-      pathname === "/user" || pathname.startsWith("/user/");
-    return NextResponse.redirect(
-      new URL(isMemberArea ? "/dashboard" : "/login/member", request.url),
-    );
+    const target =
+      account?.role === "Coach"
+        ? "/coach"
+        : account?.role === "Member"
+          ? "/user"
+          : account && (account.role === "Admin" || account.role === "Super Admin")
+            ? "/dashboard"
+            : "/login/member";
+    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return NextResponse.next();
@@ -33,5 +37,7 @@ export const config = {
     "/dashboard/:path*",
     "/user",
     "/user/:path*",
+    "/coach",
+    "/coach/:path*",
   ],
 };

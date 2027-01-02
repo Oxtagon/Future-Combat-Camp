@@ -59,6 +59,11 @@ test("migrasi dari nol mencakup semua entitas PRD bagian 7", () => {
     "Transaction",
     "Expense",
     "AuditLog",
+    "Coach",
+    "CoachSetting",
+    "CoachAttendance",
+    "CoachPayout",
+    "CoachPayoutItem",
   ];
 
   for (const entity of entities) {
@@ -84,7 +89,12 @@ test("migrasi memiliki constraint unik absensi, token QR, sesi, dan akun", () =>
     "User_email_key",
     "User_username_key",
     "User_memberId_key",
+    "User_coachId_key",
     "AuthSession_token_key",
+    "CoachAttendance_coachId_sessionId_key",
+    "CoachAttendance_sessionId_active_key",
+    "CoachPayout_expenseId_key",
+    "CoachPayoutItem_coachAttendanceId_key",
   ]) {
     assert.match(
       migration,

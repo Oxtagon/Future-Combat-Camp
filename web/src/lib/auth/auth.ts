@@ -82,6 +82,7 @@ function createAuth() {
                 role: true,
                 status: true,
                 member: { select: { status: true } },
+                coach: { select: { active: true } },
               },
             });
             return Boolean(account && isAccountActive(account));
